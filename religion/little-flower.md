@@ -1,2 +1,3 @@
 - "I should be sad at sleeping so often during prayers and thanksgiving. Well, I am not. I recall that little children, when aleep, are just as pleasing to their parents as when they are awake."
 - "To be little is not to be discouraged at our faults, for children fall often, but they are too small to hurt themselves very much."
+- "[God] has always given me what I wished, or rather, He has made me wish for what He wanted to give me."
