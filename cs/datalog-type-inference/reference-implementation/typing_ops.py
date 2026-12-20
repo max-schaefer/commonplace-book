@@ -1,7 +1,8 @@
 """Operations on typings that Algorithm 3 of the addendum is built from.
 
-Algorithm 3 itself, the recursion over the syntax of a type program, is not implemented.  The
-example scripts apply these operations by hand.
+Algorithm 3 itself, the recursion over the syntax of a type program, is not implemented here.
+The example scripts of the addendum apply these operations by hand; type_programs.py has the
+recursion for the bounded typings of the second addendum.
 """
 import ttc
 from ttc import *

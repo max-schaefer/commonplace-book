@@ -1,8 +1,10 @@
 # Reference implementation
 
-A small Python model of Sections 3–5 of the paper and of the repaired
-saturation algorithm of the addendum, with the scripts that produced the
-counterexamples and checks quoted in the review and the addendum.
+A small Python model of Sections 3–5 of the paper, of the repaired saturation
+algorithm of the addendum and of its extension with emptiness constraints in
+the second addendum, with the scripts that produced the counterexamples and
+checks quoted in the review and the two addenda. Below, "the addendum" is the
+first one, `popl10-addendum.pdf`.
 
 It needs Python 3 and nothing beyond the standard library.
 
@@ -25,9 +27,15 @@ programs.
 | `enumeration.py` | All TTCs and all abstract models over a small type algebra. |
 | `randgen.py` | Random TTCs and typings, seeded. |
 | `pretty.py` | Pretty-printer. |
+| `bounded.py` | TTCs with a bound, as in the second addendum: normalisation, the order and meet, the three consensus forms of Definition 2, Reduce, Discharge, Consensus and Saturate (Algorithm 1), the weight of Definition 3, and exact semantics by enumeration of abstract models. |
+| `bounded_typing_ops.py` | `inst`, `forget`, projection, meet and join on bounded typings, the typing of an emptiness atom, and the complement of a typing. |
+| `type_programs.py` | Type programs with emptiness atoms and negation, as nested tuples. The typing algorithm of Section 4 of the second addendum, that is, Algorithm 3 of the addendum with its two new cases, and the direct evaluation of a program in a concrete interpretation. |
+| `bounded_randgen.py` | Random bounded TTCs. |
 
-Not implemented: Algorithm 3 of the addendum as a function on type programs
-(the examples apply its operations by hand), type inference from Datalog
+`type_programs.py` handles one relation variable in scope at a time: a
+definition inside the scope of another one hides it. The examples of the
+addendum still apply the operations of Algorithm 3 by hand. Not implemented:
+several relation variables in scope at once, type inference from Datalog
 programs, and BDDs.
 
 ## Checks
@@ -73,10 +81,30 @@ one run on the machine used here.
 | `addendum_theorem_8_reduction.py` | Theorem 8 | The reduction agrees with a brute-force solver on 400 random quantified formulas. | 1 s |
 | `addendum_theorem_9_reduction.py` | Theorem 9 | The reduction agrees with a brute-force search on 120 random tiling instances for the 2 × 2 square. | 2 s |
 
+### Behind the second addendum
+
+The statement numbers in this table are those of the second addendum.
+
+| Script | Statement | Result | Time |
+| --- | --- | --- | --- |
+| `addendum2_saturation_exhaustive.py` | Theorem 2 | For 11,225 typings, Saturate returns exactly the prime implicants found by brute force, within the round bound. The same holds with the unpruned family of Definition 2. | 40 s |
+| `addendum2_theorem_2_rounds_and_shapes.py` | Theorem 2(c), Example 6 | The family of Example 6 changes in 1, 2, 3 and 4 rounds for 2, 3, 4 and 5 atoms, against the bounds 3, 5, 6 and 8. For 4,018 typings, the prime implicants have pairwise distinct shapes, and their bounds contain every atom that no member excludes. | 3 s |
+| `addendum2_lemma_5_soundness.py` | Lemmas 5, 9(f) | On 1,000 random pairs, no consensus of any of the three forms has a model outside its operands, for all J, S, S′ and all propositions b. Lemma 9(f) has no violation for any b. | < 1 s |
+| `addendum2_lemma_6_covering.py` | Lemma 6 | 154,224 cases of (a), 25,596 of (b) and 23,228 of (c), no failure. | 1 s |
+| `addendum2_lemma_9_pruning.py` | Lemma 9 | Rules (a) to (f) on 4,000 random pairs, no violation. Each of 4,553 members of the unpruned families that are not below an operand is below a member of Consensus(τ, τ′). | 4 s |
+| `addendum2_without_bounds.py` | Section 3.1 | On 5,100 random pairs of TTCs without bounds, Algorithm 1 returns the family that Algorithm 1 of the addendum returns, and 1,020 saturations agree round by round. | 1 s |
+| `addendum2_theorem_3_containment.py` | Theorem 3 | On 12,750 random pairs of typings, 2,059 of them semantic containments, the test T₁ <: sat(T₂) agrees with the exact semantics. | 3 s |
+| `addendum2_typing_operations.py` | Section 4 | Complement, `forget`, meet, saturation and the typing of an emptiness atom agree with their semantic definitions on 1,900 random instances each. | 1 s |
+| `addendum2_flat_programs.py` | Theorem 4, Lemmas 1, 2, 10 | For 4,500 random flat programs, 2,375 of them with negation and 2,160 with emptiness atoms, the computed typing has exactly the abstract models in which the program is true, and truth depends only on the abstract model. Lemma 2 holds on 2,800 random formulas. | 35 s |
+| `addendum2_programs_with_definitions.py` | Theorem 4 | The same for 1,570 random programs with a definition of arity 1 or 2, 750 of them recursive. | 20 s |
+| `addendum2_theorem_5_counter_models.py` | Theorem 5 | The counter-model constructions in parts (a), (b) and (d) of the proof, replayed on 9,328 models of typings, 564 counter-models of flat programs and 2,000 closed flat programs, no failure. | 1 s |
+| `addendum2_examples.py` | Examples 1–7 | The typings, consensus TTCs and saturations stated in Sections 5 and 6. Enumerating abstract models confirms what the examples assert. | < 1 s |
+
 The random tests are seeded, so repeated runs print the same numbers. Python
 3.11, 3.12 and 3.13 printed identical results for every script, except that
 `review_repair_random.py` was run with 3.13 only.
 
-These checks support the proofs in the addendum and do not replace them. The
-upper bounds of Section 6 and the EXPTIME-hardness argument of Theorem 10 have
-no mechanical check.
+These checks support the proofs in the two addenda and do not replace them. In
+the addendum, the upper bounds of Section 6 and the EXPTIME-hardness argument
+of Theorem 10 have no mechanical check. In the second addendum, Propositions 1
+and 2 and the complexity classes of Theorem 5 have none.

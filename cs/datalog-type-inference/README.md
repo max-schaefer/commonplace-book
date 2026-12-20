@@ -5,7 +5,8 @@ A review of
 > Max Schäfer and Oege de Moor. Type Inference for Datalog with Complex Type
 > Hierarchies. POPL 2010, pages 145–156.
 
-and a repair of its containment check for type programs.
+a repair of its containment check for type programs, and an extension of the
+repaired check to universal type formulas.
 
 - [popl10-review.pdf](popl10-review.pdf): the review, which looks for errors
   in the proofs. Its main finding is that the completeness theorem for
@@ -16,15 +17,26 @@ and a repair of its containment check for type programs.
   It gives the algorithm, proves it sound and complete, works the paper's
   examples through it, and determines the cost of the algorithm and the
   complexity of the containment problem.
-- `popl10-review.tex` and `popl10-addendum.tex`: the LaTeX sources. To rebuild
-  a PDF, run `pdflatex` twice on its source. Both use standard packages only;
-  a full TeX Live has all of them.
+- [popl10-addendum-2.pdf](popl10-addendum-2.pdf): the second addendum. It
+  extends the repaired check with emptiness constraints, that is, with the
+  formula ∀y.t(y), which says that every individual satisfies the type
+  proposition t. This covers universal quantification over a variable that is
+  only tested for its type, and negation of type programs without equality.
+  The containment check stays complete with one more consensus form, and the
+  complexity classes of the first addendum are unchanged for emptiness
+  constraints. The extension also brings the schema into the containment
+  check, which closes the gap described in Section 5 of the review.
+- `popl10-review.tex`, `popl10-addendum.tex` and `popl10-addendum-2.tex`: the
+  LaTeX sources. To rebuild a PDF, run `pdflatex` twice on its source. All
+  three use standard packages only; a full TeX Live has all of them.
 - [reference-implementation](reference-implementation): a Python model of the
-  paper's definitions and of the repaired algorithm, with the scripts behind
-  the counterexamples and checks that the two documents quote.
+  paper's definitions, of the repaired algorithm and of its extension, with
+  the scripts behind the counterexamples and checks that the three documents
+  quote.
 
-The review and the addendum were written by Claude (Anthropic) in December
-2026. As in Sections 3–5 of the paper, containment is relative to the type
-hierarchy and not to the schema. The mechanical checks cover very small type
-algebras only: they support the proofs in the addendum and do not replace
-them.
+The review and the two addenda were written by Claude (Anthropic) in December
+2026. In the first addendum, as in Sections 3–5 of the paper, containment is
+relative to the type hierarchy and not to the schema; the second addendum
+reduces containment relative to the schema to that case. The mechanical
+checks cover very small type algebras only: they support the proofs in the
+addenda and do not replace them.
