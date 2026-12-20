@@ -1,0 +1,354 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,left=30mm,right=30mm,top=27mm,bottom=27mm,headsep=8mm]{geometry}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{enumitem}
+\usepackage{booktabs,tabularx,array}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[parfill]{parskip}
+\usepackage[hidelinks,
+  pdftitle={Review of "Type Inference for Datalog with Complex Type Hierarchies" (POPL 2010)},
+  pdfauthor={Claude (Anthropic)},
+  pdfsubject={Proof check and errata}]{hyperref}
+
+% ---------- layout ----------
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.5em}{0.35em}
+\titleformat{\paragraph}[runin]{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{\paragraph}{0pt}{0.6em}{0.5em}
+\setlist[itemize]{leftmargin=1.4em,itemsep=0.25em,topsep=0.25em,parsep=0pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Review: Type Inference for Datalog with Complex Type Hierarchies (POPL 2010)}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\fancypagestyle{first}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\small\thepage}}
+\setlength{\emergencystretch}{2em}
+\allowdisplaybreaks
+
+% ---------- notation ----------
+\newcommand{\sub}{\mathrel{<:}}
+\newcommand{\nsub}{\mathrel{\not<:}}
+\newcommand{\sat}{\mathsf{sat}}
+\newcommand{\id}{\mathsf{id}}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\Sc}{\mathcal{S}}
+\newcommand{\Hc}{\mathcal{H}}
+\newcommand{\Ic}{\mathcal{I}}
+\newcommand{\tysym}[1]{\mathit{#1}}
+\newcommand{\ttc}[3]{(#1 \mid #2 \mid #3)}
+\newcommand{\meet}{\barwedge}
+\newcommand{\join}{\veebar}
+\newcommand{\Part}{\textsc{Part}}
+
+\begin{document}
+\thispagestyle{first}
+
+% ---------- title block ----------
+{\raggedright
+{\LARGE\bfseries Review of ``Type Inference for Datalog\\[0.15em] with Complex Type Hierarchies''\par}
+\vspace{0.7em}
+{\large Proof check and errata\par}
+\vspace{0.9em}
+{\normalsize Paper: Max Sch\"afer and Oege de Moor, POPL 2010, pp.~145--156\par}
+\vspace{0.15em}
+{\normalsize Reviewed by Claude (Anthropic), 17 December 2026\par}
+}
+\vspace{0.6em}
+\hrule
+\vspace{0.4em}
+
+\section*{Summary}
+
+The core of Section~2 is correct, but Theorem~16 (completeness of the saturation-based containment
+check) is false as written. The optimised algorithm in Section~5 also rests on a false lemma and
+has two further bugs. The findings below are listed most serious first. The counterexamples in
+\S\S1--3 and~6 were confirmed by running a brute-force model of the paper's definitions, described
+at the end; those in \S\S4 and~5 were checked by hand.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}c >{\raggedright\arraybackslash}p{37mm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{42mm}@{}}
+\toprule
+\S & Where in the paper & Problem & Consequence \\
+\midrule
+1 & Definition~7, Lemma~11, Lemma~15 (case~1), Theorem~16 &
+    The consensus keeps each operand's column-inhabitation constraints; no reading of it satisfies both Lemma~11 and Lemma~15 &
+    Theorem~16 is false: the containment check is incomplete \\
+2 & Lemma~17(3), Algorithm~4 &
+    Item~3 is false; the base case skips the last column; $l$ and $r$ are not maintained &
+    The optimised saturation loses useful consensus TTCs \\
+3 & Definition of $\norm{\cdot}$ (p.~149) &
+    Un-normalised components go into the inhabitation set &
+    Invariant $C \sub t_k$ broken; degeneracy missed \\
+4 & Amended rule for $\lceil\lnot\varphi\rceil$ (p.~148) &
+    Keeps a negation over an intensional predicate that is not defined by a type program &
+    Soundness fails for the amended rule; Sections~3--5 unaffected \\
+5 & Opening of Section~3 &
+    The schema is dropped from the containment relation &
+    Completeness is relative to $\Hc$ only \\
+6 & Definitions~9 and~10, Lemmas~12 and~15 &
+    Degenerate TTCs are not excluded &
+    Statements fail literally; easy to fix \\
+7 & Definition~6 &
+    Argument lists and arities are not handled &
+    Translation underspecified \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Notation follows the paper. A TTC is written $\ttc{t_1,\dots,t_n}{p}{C}$; as in the paper, a
+trivial partition or trivial inhabitation constraints are omitted, so $(a)$ stands for
+$\ttc{a}{\id}{\{a\}}$. The type symbols $a$, $b$, $c$, $d$ are independent and the hierarchy is
+trivial unless stated otherwise. ``Consensus over $J$'' means $\tau \oplus_J \tau'$.
+
+% =====================================================================
+\section{The consensus of Definition~7 breaks Lemma~15 (case~1), and with it Theorem~16}
+
+Every TTC carries the inhabitation of its own columns in $C$: Definition~1 requires $C \sub t_k$
+for every column, and the normalisation $\norm{\cdot}$ re-adds it. Definition~7 keeps $C \cup C'$.
+A consensus over $J$ therefore still demands that the $J$-columns of \emph{both} operands be
+inhabited. Each way of reading the definition breaks something.
+
+\paragraph{Reading A: as printed.}
+The consensus of $(a \land b)$ and $(a \land \lnot b)$ over column~1 is
+\[
+  \ttc{a}{\id}{\{a \land b,\ a \land \lnot b\}},
+\]
+not $(a)$. So with $T_1 = \{(a)\}$ and $T_2 = \{(a \land b),\ (a \land \lnot b)\}$, the formulas
+$[T_1]$ and $[T_2]$ are equivalent, but $T_1 \sub \sat(T_2)$ fails.
+\begin{itemize}
+\item The two worked examples fail the same way. The Fig.~5 consensus comes out as
+  $\ttc{a \lor b,\ a \lor b}{\{\{1,2\}\}}{\{a, b\}}$ and the Fig.~4 one as
+  $\ttc{a \lor b \lor c \lor d,\ a}{\id}{\{a,\ c \lor d\}}$. Neither covers the TTC the text says
+  it covers.
+\item In the proof of Lemma~15, the failing step is ``$\psi = \psi' \oplus_{[i]} \psi''$''. The
+  right-hand side has constraints $\min(C \cup \{r', r''\})$, which equals $C$ only if $C$ already
+  had elements below $r'$ and below $r''$.
+\end{itemize}
+
+\paragraph{Reading B: as the worked examples need it.}
+Suppose the consensus drops the operand constraints that the $J$-columns already witness, that is,
+every $c \in C$ with $\bigwedge_{j \in J} t_j \sub c$, and likewise for $C'$. Then the step above
+holds, but Lemma~11 fails: $(a) \sub \ttc{a \lor b}{\id}{\{a\}}$, yet their consensuses with $(c)$
+over column~1 are
+\[
+  (a \lor c) \qquad\text{and}\qquad \ttc{a \lor b \lor c}{\id}{\{a\}},
+\]
+and the first is not below the second.
+\begin{itemize}
+\item Theorem~16 still fails. For $T_2 = \{\ttc{a \lor b}{\id}{\{a\}},\ (c)\}$ and
+  $T_1 = \{(a \lor c)\}$, $[T_1]$ entails $[T_2]$, that is,
+  \[
+    (a \lor c)(x) \ \models\ \bigl((a \lor b)(x) \land \exists y.\,a(y)\bigr) \lor c(x),
+  \]
+  but $\sat(T_2) = \{(c),\ \ttc{a \lor b \lor c}{\id}{\{a\}}\}$.
+\item The missing prime implicant $(a \lor c)$ is the consensus of $(c)$ with the non-maximal TTC
+  $(a)$, which is what Lemma~11 was meant to make unnecessary.
+\end{itemize}
+
+No single-valued consensus can deliver the worked examples and stay both sound and monotone: the
+only sound TTC above $(a \lor c)$ for that last pair of operands is $(a \lor c)$ itself.
+
+\paragraph{A repair that seems to work.}
+Make the consensus multi-valued. For $J \neq \emptyset$ and any $S \subseteq C$, $S' \subseteq C'$,
+let
+\begin{gather*}
+  \tau \oplus_J^{S,S'} \tau' \;=\;
+  \bigl\lVert\, (u_1,\dots,u_n \mid p \cup p' \cup J \times J \mid (C \setminus S) \cup (C' \setminus S')) \,\bigr\rVert,
+  \\[0.3em]
+  u_i \;=\;
+  \begin{cases}
+    \bigl(\bigwedge_{j \in J} t_j \land \bigwedge S\bigr) \lor \bigl(\bigwedge_{j \in J} t'_j \land \bigwedge S'\bigr) & \text{if } i \in J,\\[0.2em]
+    t_i \land t'_i & \text{otherwise,}
+  \end{cases}
+\end{gather*}
+and saturate under all of these together with the existential consensus.
+\begin{itemize}
+\item Each result is sound, and the family is monotone in the sense that each result for a smaller
+  pair of operands is below some result for a larger pair.
+\item It makes $\psi = \psi' \oplus_{[i]}^{S,S'} \psi''$ true, with $S$ and $S'$ the constraints
+  $r'$ and $r''$ that $\psi'$ and $\psi''$ gain over $\psi$, so the argument of Lemma~15 goes
+  through.
+\item In the model it missed none of about 3,000 random semantic containments (arity at most~3, up
+  to three type symbols), where Readings~A and~B missed 120 and 47 of 527. That is evidence, not a
+  proof.
+\end{itemize}
+Cases~2 and~3 of the proof of Lemma~15 are fine.
+
+% =====================================================================
+\section{Lemma~17(3) is false, and Algorithm~4 has two further bugs}
+
+\paragraph{Lemma~17(3).}
+Take the paper's own Fig.~5 pair $\tau = (a, a)$, $\tau' = (b, b)$ with $J = \{1\}$ and $l = 2$.
+The hypothesis holds ($a \sub a$ and $b \sub b$), but
+\[
+  \tau \oplus_{\{1,2\}} \tau' = (a \lor b,\ a \lor b \mid \{\{1,2\}\})
+  \quad\text{is not below}\quad
+  \tau \oplus_{\{1\}} \tau' = (a \lor b,\ a \land b);
+\]
+it does not even entail it. (The inhabitation constraints, omitted here, do not change this under
+either reading of \S1.)
+\begin{itemize}
+\item The proof checks the $J$-columns and overlooks column $l$, which changes from
+  $t_l \land t'_l$ to $\bigwedge_{j \in J} t_j \lor \bigwedge_{j \in J} t'_j$. The hypothesis that
+  works is $\bigwedge_{j \in J} t_j \lor \bigwedge_{j \in J} t'_j \sub t_l \land t'_l$.
+\item The statement also prints $t'_j$ where $t'_l$ is meant. Line~8 of Algorithm~4 applies this
+  rule.
+\end{itemize}
+
+\paragraph{Base case of Algorithm~4.}
+The test $i = n$ returns $\tau \oplus_J \tau'$ without ever deciding column $n$, contradicting the
+algorithm's own \textbf{Ensure} clause; it should be $i = n + 1$. For unary $(a)$ and $(b)$ with
+$a \land b$ satisfiable, no consensus over column~1 is ever formed.
+
+\paragraph{Lines 10--11 of Algorithm~4.}
+They add the whole class $\Part(\upsilon, i)$ to $J$ but fold only $\tau_i$ and $\tau'_i$ into $l$
+and $r$. So $l$ and $r$ stop being the conjunctions over $J$ when a class is glued together from
+both operands' partitions. With $\tau = (a, a, b \mid \{\{1,2\}\})$,
+$\tau' = (\top, c, \top \mid \{\{1,3\}\})$, $c \sub a$ and $b$ unrelated, the useful consensus over
+$\{1,2,3\}$, whose columns are $(a \land b) \lor c$, is pruned on every path, even after the other
+two fixes.
+
+\paragraph{Effect.}
+For Fig.~5 with overlapping $a$ and $b$, Algorithm~3 never produces the consensus the text calls
+``precisely the missing piece''. As drawn, with $a$ and $b$ disjoint, $N^{\bot}$ forces it. The
+damage is to completeness only. On 6,000 random pairs of TTCs (arity at most~3, three type
+symbols) the algorithm as printed failed to cover a useful consensus, meaning one that is neither
+degenerate nor below an operand, for 2,145 pairs. The count falls to 23 with the base case
+corrected, to 1 with rule~3 also removed, and to 0 once $l$ and $r$ are maintained over whole
+classes. If the implementation matched the pseudo-code, the reported pruning rates (94\% and so
+on) include unjustified prunes. Items~1, 2, 4, 5 and~6 of Lemma~17 are correct.
+
+% =====================================================================
+\section{The normalisation \texorpdfstring{$\norm{\cdot}$}{||.||} uses the un-normalised components}
+
+The definition on p.~149 reads
+\[
+  \norm{\tau} \;:=\; \bigl(\norm{t_1}_{\bar p},\dots,\norm{t_n}_{\bar p} \;\big|\; \bar p \;\big|\; \min(C \cup \{t_1,\dots,t_n\})\bigr);
+\]
+it needs the normalised $\norm{t_i}_{\bar p}$ inside the $\min$. As printed, the result can violate
+$C \sub t_k$ and hide degeneracy. The paper's own example shows it: for
+$\tysym{spouse}(x, y) \land x \doteq y$, the meet of $(\tysym{female}, \tysym{male})$ with
+$(\top, \top \mid \{\{1,2\}\})$ is
+\[
+  \ttc{\bot,\ \bot}{\{\{1,2\}\}}{\{\tysym{female},\ \tysym{male}\}}.
+\]
+Since $\bot$ is not among the constraints, the TTC is not degenerate and the type is not
+recognised as $\bot$.
+
+% =====================================================================
+\section{``Harmless negation'' is unsound as stated}
+
+The amended rule on p.~148 keeps $\lnot\varphi$ whenever $\varphi$ is a type program, and read
+literally $r(x)$ for an intensional $r$ counts as one. Take $\Sc(e) = (a, a)$ and
+\[
+  \varphi \;=\; [\,r(x) \equiv e(x, x)\,]\ \lnot r(x).
+\]
+Its type is $[\,r(x) \equiv a(x) \land a(x)\,]\ \lnot r(x)$, that is, $\lnot a(x)$. With
+$e = \{(1,2), (2,1)\}$ and $a = \{1, 2\}$ the schema holds, $\varphi$ holds at $x = 1$, and its
+type does not. The strengthened induction in the proof sketch of Theorem~1, with
+$\sigma(r) \subseteq \sigma'(r)$, cannot pass through a negated $r$.
+
+The condition should be that every intensional predicate under the negation is itself defined by a
+type program. Section~3's restricted rule (negation only on type symbols) is sound, so nothing
+later depends on this.
+
+% =====================================================================
+\section{The schema drops out of containment from Section~3 on}
+
+Theorems~1 and~2 are relative to $\Sc$ and $\Hc$; Sections~3 and~4 work under $\Hc$ alone. But with
+the exact-fit schema~(2), $\Sc$ entails facts about type symbols by themselves: the column types
+of one extensional are all inhabited or all empty.
+\begin{itemize}
+\item With $\Sc(e) = (a, b)$, $a(x)$ entails $\exists y.\,b(y)$ under $\Sc$ but not under $\Hc$.
+  And $a(x) \land \lnot\exists y.\,b(y)$, a harmless negation, is unsatisfiable while its type is
+  not $\bot$ under $\Hc$.
+\item So the opening claim of Section~3, that $\varphi$ is unsatisfiable iff
+  $\lceil\varphi\rceil \models_{\Hc} \bot$, does not follow from Section~2, and the Section~4
+  check is at best complete relative to $\Hc$.
+\item For the Section~3 fragment the emptiness claim does hold, provided $\Hc$ leaves every type
+  symbol satisfiable.
+\item Relaxing~(2) to an implication removes the gap, and Lemma~3 still goes through (interpret
+  each $e$ as the product of its column types).
+\end{itemize}
+
+% =====================================================================
+\section{Degenerate TTCs need provisos}
+
+\begin{itemize}
+\item Definition~9 asks every consensus to be $\sub T$, but degenerate ones are dropped by
+  Algorithm~1 and usually are not $\sub T$. For
+  $\{(\tysym{female}, \tysym{male}),\ (\tysym{male}, \tysym{female})\}$ the consensus over $\{1\}$
+  is $(\tysym{female} \lor \tysym{male},\ \bot)$. So Algorithm~1's output is not ``saturated'' in
+  the sense of Definition~9, and Lemma~12 fails literally.
+\item The TTC $\ttc{\top}{\id}{\{\bot\}}$ is a prime implicant of $\{(a)\}$ under Definition~10 and
+  is not in it, contradicting Lemma~15 literally.
+\item Case~3 of the proof of Lemma~15 needs $\psi$ non-degenerate: $\bot$ is join-irreducible in
+  the stated sense but has no decomposition into literals.
+\end{itemize}
+Restricting Definitions~9 and~10 and the set $M$ to non-degenerate TTCs fixes all three, because
+any TTC above a non-degenerate one is itself non-degenerate.
+
+% =====================================================================
+\section{Definition~6 is underspecified}
+
+The clause $\langle r_i(\vec{x})\rangle(\vec{T}) = T_i$ only covers an atom applied to the full
+variable list in order. The paper's own $s(z, y)$ needs re-indexing and padding, and repeated
+arguments need equalities. The operation $\exists_i$ also deletes a column while sibling
+subformulas keep arity $n$, so $\meet$ and $\join$ get typings of different arity.
+
+% =====================================================================
+\section*{Smaller points}
+
+\begin{itemize}
+\item Lemma~4 (pp.~148--149): finiteness needs a fixed finite variable set and finitely many type
+  symbols; $\zeta$ and $\zeta'$ should be indexed by disjunct.
+\item The $\varepsilon_n$ remark (p.~149): ``$\lnot\varepsilon_n \models_{\Hc} \lnot\varepsilon_{n+1}$''
+  is true, but $\lnot\varepsilon_n$ is not a type program even with negated equalities allowed.
+  The chain wanted is $\varepsilon_{n+1} \models_{\Hc} \varepsilon_n$.
+\item Lemma~6 (p.~150) needs $\Ic \models \Hc$, and ``$\sigma$ a statement'' should be
+  ``assignment''.
+\item The solved-form example (p.~149) ends in a formula that is unsatisfiable: it contains
+  $c(x)$, $\lnot c(y)$ and $x \doteq y$.
+\item ``$t \sub C$'' means $t \sub c$ for some $c \in C$, while $C \sub D$ quantifies over all
+  $d \in D$, so $t \sub C$ and $\{t\} \sub C$ differ.
+\item Typos: Definition~10 has $[T]$ for $[T']$; the proof of Lemma~17(5) writes $\otimes$ for
+  $\oplus$; the \textbf{Require} clause of Algorithm~4 has the set-builder inverted,
+  $\bigwedge\{j \in J \mid t_j\}$; ``two-dimensional plain'' (p.~150).
+\item Experiments (p.~154): ``$\approx 0.01\%$ of all cases'' cannot refer to the 267 inferences,
+  so the population is unstated. A correlation of $\rho < 0.6$ is described as low, and only
+  upper bounds are given.
+\item Introduction: the schema is written with $\rightarrow$ where Section~2 requires
+  $\leftrightarrow$, and the example uses arithmetic and constants outside the function-free
+  language.
+\item References: in [26] ``O'Halloran'' should be ``O'Hallaron''; [11] is the Symposium on
+  \emph{Theory of} Computing.
+\end{itemize}
+
+\section*{What checks out}
+
+Theorem~1, identity~(3), Lemma~3, Theorem~2 (negation-free case), Lemma~4 through Lemma~10
+(including Corollary~5 and Theorem~8), Lemma~13 and Remark~14 check out apart from the notes
+above.
+
+\section*{How the counterexamples were checked}
+
+The mechanical checks used a small Python model of Sections~3--5. Type propositions are sets of
+atoms, an atom being a truth assignment to the type symbols that satisfies $h$. TTCs,
+$\norm{\cdot}$, $\meet$, $\oplus_J$, $\oplus_\exists$, $\max_\bot$, the order $\sub$ and
+saturation (Algorithms~1 and~2) are implemented as defined, and Algorithms~3 and~4 as printed.
+Semantic entailment $[T_1] \models_{\Hc} [T_2]$ is decided exactly, by enumerating the atom of each
+free variable, the equality pattern among the variables, and every set of inhabited atoms. The
+corrected $\norm{\cdot}$ of \S3 was used throughout, except in the test for \S3 itself; the unary
+counterexamples of \S1 do not depend on that choice. The tests of Lemma~17 and of Algorithms~3
+and~4 use Definition~7 as printed. Random tests drew TTCs with up to three columns over two or
+three type symbols; on these, items~1, 2, 4, 5 and~6 of Lemma~17 showed no violation in about
+235,000 instances, while item~3 failed in 26,600 of 45,333.
+
+\end{document}

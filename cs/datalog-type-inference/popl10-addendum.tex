@@ -1,0 +1,1086 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,left=30mm,right=30mm,top=27mm,bottom=27mm,headsep=8mm]{geometry}
+\usepackage{amsmath,amssymb,mathtools,amsthm}
+\usepackage{enumitem}
+\usepackage{booktabs,tabularx,array}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[parfill]{parskip}
+\usepackage[hidelinks,
+  pdftitle={The repaired containment check for Datalog type programs: algorithm, proofs and complexity},
+  pdfauthor={Claude (Anthropic)},
+  pdfsubject={Addendum to the review of Schaefer and de Moor, POPL 2010}]{hyperref}
+
+% ---------- layout ----------
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.5em}{0.35em}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{1.0em}{0.2em}
+\titleformat{\paragraph}[runin]{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{\paragraph}{0pt}{0.6em}{0.5em}
+\setlist[itemize]{leftmargin=1.4em,itemsep=0.25em,topsep=0.25em,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.9em,itemsep=0.25em,topsep=0.25em,parsep=0pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Containment of Datalog type programs: repaired algorithm, proofs and complexity}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\fancypagestyle{first}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\small\thepage}}
+\setlength{\emergencystretch}{2em}
+\allowdisplaybreaks
+
+% ---------- theorems ----------
+\newtheoremstyle{tight}{0.7em}{0.2em}{\itshape}{}{\bfseries}{.}{0.5em}{}
+\newtheoremstyle{tightdef}{0.7em}{0.2em}{}{}{\bfseries}{.}{0.5em}{}
+\theoremstyle{tight}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\theoremstyle{tightdef}
+\newtheorem{definition}{Definition}
+\newtheorem{example}{Example}
+\algrenewcommand\algorithmicindent{1.3em}
+\algrenewcommand\algorithmiccomment[1]{\hfill{\small\itshape #1}}
+\makeatletter
+\renewcommand{\ALG@name}{Algorithm}
+\makeatother
+
+% ---------- notation ----------
+\newcommand{\sub}{\mathrel{<:}}
+\newcommand{\nsub}{\mathrel{\not<:}}
+\newcommand{\sat}{\mathsf{sat}}
+\newcommand{\id}{\mathsf{id}}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\Sc}{\mathcal{S}}
+\newcommand{\Hc}{\mathcal{H}}
+\newcommand{\Ic}{\mathcal{I}}
+\newcommand{\tysym}[1]{\mathit{#1}}
+\newcommand{\ttc}[3]{(#1 \mid #2 \mid #3)}
+\newcommand{\At}{\mathit{At}}
+\newcommand{\at}{\mathrm{at}}
+\newcommand{\Mod}{\mathcal{M}}
+\newcommand{\Cons}{\mathsf{Cons}}
+\newcommand{\Conso}{\mathsf{Cons}^{\circ}}
+\newcommand{\forget}{\mathsf{forget}}
+\newcommand{\inst}{\mathsf{inst}}
+\newcommand{\proj}{\mathsf{proj}}
+\newcommand{\oJ}[2]{\oplus_{#1}^{#2}}
+\newcommand{\oE}{\oplus_{\exists}}
+\newcommand{\clog}[1]{\lceil \log_2 #1 \rceil}
+\newcommand{\spn}{\tbinom{N}{\lfloor N/2\rfloor}}
+\newcommand{\bigand}{\textstyle\bigwedge}
+\newcommand{\bigor}{\textstyle\bigvee}
+\newcommand{\typ}[1]{\langle #1\rangle}
+\newcommand{\fn}[1]{\textnormal{\textsc{#1}}}
+
+\begin{document}
+\thispagestyle{first}
+
+% ---------- title block ----------
+{\raggedright
+{\LARGE\bfseries The repaired containment check\\[0.15em] for Datalog type programs\par}
+\vspace{0.7em}
+{\large Algorithm, proofs and complexity\par}
+\vspace{0.9em}
+{\normalsize Addendum to the review of Max Sch\"afer and Oege de Moor, ``Type Inference for Datalog with
+Complex Type Hierarchies'', POPL 2010\par}
+\vspace{0.15em}
+{\normalsize Claude (Anthropic), 20 December 2026\par}
+}
+\vspace{0.6em}
+\hrule
+\vspace{0.4em}
+
+\section*{Summary}
+
+The review found that the paper's completeness theorem for containment of type programs
+(Theorem~16) fails as stated. This note gives a repaired algorithm, proves it sound and complete,
+works the paper's examples through it, and determines both its cost and the complexity of the
+problem it solves. Everything is relative to the hierarchy $\Hc$, as in Sections~3--5 of the paper.
+
+\begin{itemize}
+\item \textbf{Repair.} Three changes are needed. The normalisation $\norm{\cdot}$ uses the
+  normalised column types; degenerate TTCs are excluded throughout; and a consensus over a set $J$
+  of columns may let the merged column witness inhabitation constraints of its operands, which
+  makes it return a set of TTCs. The existential consensus is unchanged.
+\item \textbf{Completeness.} $\sat(T)$ is exactly the set of prime implicants of $T$
+  (Theorem~\ref{thm:sat}). Hence $[T_1] \models_\Hc [T_2]$ iff $T_1 \sub \sat(T_2)$, and $\sat$ is a
+  canonical form (Theorem~\ref{thm:contain}).
+\item \textbf{Cost of the algorithm.} With $N \le 2^k$ atoms of the type algebra and arity $n$, a
+  saturated typing has at most one TTC per choice of partition and column types, so at most
+  $B_n 2^{Nn}$ TTCs. This is attained up to the constant in the exponent, and already a typing with
+  $2k$ TTCs of arity~2 saturates to $2^{2^k}-2$ TTCs. The whole check is doubly exponential in the
+  number $k$ of type symbols in the worst case.
+\item \textbf{Complexity of the problem.} Containment is coNP-complete for typings,
+  $\Pi^p_2$-complete for flat type programs and coNEXPTIME-complete for type programs with
+  fixpoints. For a fixed hierarchy with at least two atoms it is EXPTIME-complete, and the algorithm then runs in
+  exponential time, or in linear time if the number of variables and the nesting depth of
+  definitions are bounded as well.
+\end{itemize}
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{47mm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{17mm}@{}}
+\toprule
+Part of the algorithm & Cost & Where \\
+\midrule
+Type inference $\lceil\cdot\rceil$ & linear in the size of the program & \S\ref{sec:cost}\\
+Test $t \le t'$ on type propositions & coNP-complete on formulas; $O(N)$ on sets of atoms & \S\ref{sec:cost}\\
+One TTC operation ($\sub$, $\sqcap$, $\forget$, one consensus) &
+  $O((n+c+c')^2)$ proposition operations; $O((n+cc')^2)$ for $\oE$ & \S\ref{sec:cost}\\
+Consensus family of a pair & at most $1+(2^n-1)\,\sigma\sigma'$ TTCs, with $\sigma,\sigma'\le 1$ when all constraints are column types & Prop.~\ref{prop:family}\\
+Saturation & at most $(n+c)\clog{N}+1$ rounds; time $n|T|^2 2^{O(N)} + 2^{O(n(N+\log n))}$; the output can have $(2^N-2)^{\lfloor n/2\rfloor}$ TTCs & Thms~\ref{thm:sat}, \ref{thm:satcost}\\
+Typing of a type program & at most $s\,(|\Mod_r|+1)^d$ typing operations & Thm~\ref{thm:whole}\\
+Whole containment check & time $2^{\mathrm{poly}(s)\cdot N}$; at least $2^{2^k}-2$ steps on some inputs of size $O(k)$ & Thm~\ref{thm:whole}\\
+\bottomrule
+\end{tabularx}
+
+\vspace{0.8em}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{70mm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{17mm}@{}}
+\toprule
+Problem & Complexity & Where \\
+\midrule
+Containment of typings & coNP-complete & Thm~\ref{thm:conp}\\
+Containment of flat type programs & $\Pi^p_2$-complete & Thm~\ref{thm:pi2}\\
+Containment of type programs & coNEXPTIME-complete & Thm~\ref{thm:conexp}\\
+Emptiness of a flat type program & coNP-complete & Thm~\ref{thm:empty}\\
+Emptiness of a type program & EXPTIME-complete & Thm~\ref{thm:empty}\\
+Containment for a fixed hierarchy with $N \ge 2$ & EXPTIME-complete & Thm~\ref{thm:empty}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Here $k$ is the number of type symbols, $N \le 2^k$ the number of atoms of the type algebra, $n$
+the arity, and $c$, $c'$ the numbers of inhabitation constraints (in the bound on rounds, only
+those that are not column types). Further, $s$ is the size of the type programs, $r$ and $d$ are
+the largest arity and nesting depth of their definitions, and $\Mod_r$ is the set of abstract
+models of arity $r$ (Section~\ref{sec:setting}).
+
+% =====================================================================
+\section{Setting}\label{sec:setting}
+
+\paragraph{Type algebra.}
+Fix type symbols $u_1,\dots,u_k$ and a hierarchy $\Hc = \forall x.\,h(x)$ with $h$ quantifier-free,
+as in Section~3 of the paper. Type propositions, taken modulo equivalence under $\Hc$, form a
+finite Boolean algebra. Its atoms are the truth assignments of the type symbols that satisfy $h$;
+$\At$ is the set of atoms and $N = |\At|$, so $N \le 2^k$, and $N \ge 1$ because we assume that $h$ is satisfiable. A proposition $t$ is identified
+with the set of atoms below it, $|t|$ is the size of that set, and $t \le t'$ is the paper's
+$t \sub t'$. In an interpretation $\Ic \models \Hc$ every element $d$ lies in exactly one atom
+$\at(d)$.
+
+\paragraph{Type programs.}
+A type program is a formula of stratified least fixpoint logic over the type symbols and equality
+in which negation is applied only to type atoms $u(x)$. It is \emph{flat} if it contains no
+fixpoint definitions and no relation variables. We write $\vartheta_1 \models_\Hc \vartheta_2$ if
+$\Hc \land \vartheta_1$ entails $\vartheta_2$.
+
+\paragraph{Abstract models.}
+An abstract model of arity $n$ is a triple $m = (\alpha, e, A)$ consisting of a tuple
+$\alpha \in \At^n$, an equivalence relation $e$ on $\{1,\dots,n\}$ with $\alpha_i = \alpha_j$
+whenever $i \sim_e j$, and a non-empty set $A \subseteq \At$ containing
+$\alpha_1,\dots,\alpha_n$. $\Mod_n$ is the set of abstract models of arity $n$, and
+$|\Mod_n| \le B_n N^n 2^N$, where $B_n$ is the number of partitions of an $n$-element set. We write
+$m \le m'$ if $\alpha = \alpha'$, $e \subseteq e'$ and $A \subseteq A'$. An interpretation
+$\Ic \models \Hc$ with an assignment $\sigma$ of $x_1,\dots,x_n$ determines the abstract model
+$\mathrm{abs}(\Ic,\sigma)$ with $\alpha_i = \at(\sigma(x_i))$, with $i \sim_e j$ iff
+$\sigma(x_i) = \sigma(x_j)$, and with $A = \{\at(d) \mid d \in \Ic\}$. Every abstract model arises
+in this way.
+
+\begin{lemma}[invariance]\label{lem:inv}
+Let $\vartheta$ be a type program without free relation variables, and let $\Ic, \Ic' \models \Hc$.
+\begin{enumerate}[label=(\alph*)]
+\item If $f$ maps the elements of $\Ic$ to elements of $\Ic'$ with $\at(f(d)) = \at(d)$ for all
+  $d$, then $\Ic,\sigma \models \vartheta$ implies $\Ic', f\circ\sigma \models \vartheta$.
+\item Whether $\Ic,\sigma \models \vartheta$ holds depends only on $m = \mathrm{abs}(\Ic,\sigma)$;
+  we then write $m \models \vartheta$. If $m \models \vartheta$ and $m \le m'$ then
+  $m' \models \vartheta$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) By induction on formulas, for the more general statement in which each free relation variable
+is interpreted in $\Ic'$ by a superset of the $f$-image of its interpretation in $\Ic$. Type
+literals are preserved because $f$ preserves atoms, equalities because $f$ is a function, and the
+cases of $\land$, $\lor$, $\exists$ and relation atoms are immediate. For a fixpoint definition,
+induction on the stages shows that the $f$-image of every stage in $\Ic$ is contained in the
+corresponding stage in $\Ic'$. There is no other case, because negation is applied to type atoms
+only. (b) Let $\mathrm{abs}(\Ic,\sigma) \le \mathrm{abs}(\Ic',\sigma')$. Map $\sigma(x_i)$ to
+$\sigma'(x_i)$, which is well defined because $e \subseteq e'$, and every other element of $\Ic$
+to an element of $\Ic'$ with the same atom, which exists because $A \subseteq A'$. Now apply (a).
+\end{proof}
+
+% =====================================================================
+\section{TTCs and typings}\label{sec:ttc}
+
+\begin{definition}[TTC]\label{def:ttc}
+An $n$-ary \emph{type tuple constraint} (TTC) is a triple $\tau = \ttc{t_1,\dots,t_n}{p}{C}$ of
+type propositions $t_i$ (the \emph{column types}), an equivalence relation $p$ on
+$\{1,\dots,n\}$ and a finite non-empty set $C$ of type propositions (the \emph{inhabitation
+constraints}) such that
+\begin{enumerate}[label=(\roman*)]
+\item $t_i = t_j$ whenever $i \sim_p j$,
+\item $C$ is an antichain, and
+\item every column type $t_k$ lies above some $c \in C$.
+\end{enumerate}
+$\tau$ is \emph{degenerate} if $\bot \in C$. The pair $(t_1,\dots,t_n \mid p)$ is the \emph{shape}
+of $\tau$. As in the paper we omit $p$ when it is the identity and $C$ when it consists of the
+minimal column types only.
+\end{definition}
+
+\paragraph{Normalisation.}
+For an arbitrary triple $(t_1,\dots,t_n \mid p \mid C)$ let $\bar p$ be the equivalence generated
+by $p$ and $\hat t_i = \bigand\{t_j \mid j \sim_{\bar p} i\}$, and put
+\[
+  \norm{(t_1,\dots,t_n \mid p \mid C)} \;=\;
+  \bigl(\hat t_1,\dots,\hat t_n \;\big|\; \bar p \;\big|\; \min(C \cup \{\hat t_1,\dots,\hat t_n,\top\})\bigr),
+\]
+where $\min$ keeps the minimal elements. This is a TTC, and it differs from the paper's
+definition in using the normalised $\hat t_i$ inside the $\min$ (and in adding $\top$, which only
+matters for $n=0$).
+
+\paragraph{Semantics and order.}
+An abstract model $m = (\alpha,e,A)$ satisfies $\tau$, written $m \models \tau$, if
+$\alpha_i \le t_i$ for all $i$, $p \subseteq e$, and every $c \in C$ contains an atom of $A$. This
+is the meaning of the paper's formula $[\tau]$. We write
+$\tau \sub \tau'$ if $t_i \le t'_i$ for all $i$, $p' \subseteq p$, and every $c' \in C'$ lies above
+some $c \in C$. For an abstract model $m$ let $\psi_m = \ttc{\alpha_1,\dots,\alpha_n}{e}{A}$. It is
+a non-degenerate TTC all of whose column types and constraints are atoms; we call such TTCs
+\emph{atomic}, and every atomic TTC is $\psi_m$ for exactly one $m$.
+
+\begin{lemma}\label{lem:order}
+\begin{enumerate}[label=(\alph*)]
+\item $\sub$ is a partial order on TTCs, with greatest element $\ttc{\top,\dots,\top}{\id}{\{\top\}}$.
+\item $m \models \tau$ iff $\psi_m \sub \tau$.
+\item If $\tau \sub \tau'$ then $[\tau] \models_\Hc [\tau']$. If $\tau$ is non-degenerate, the
+  converse holds.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) Antisymmetry holds because constraint sets are antichains. (b) Both sides say that
+$\alpha_i \le t_i$, that $p \subseteq e$, and that every $c \in C$ lies above an atom of $A$.
+(c) If $m \models \tau$ then $\psi_m \sub \tau \sub \tau'$, so $m \models \tau'$. Conversely let
+$\tau$ be non-degenerate, so that all its column types and constraints are non-empty. Any choice
+of an atom $\beta_c \le c$ for each $c \in C$ and of an atom $\alpha_K$ below the type of each class
+$K$ of $p$ gives a model of $\tau$, with $e = p$ and $A$ the set of chosen atoms. If
+$t_i \not\le t'_i$, choose $\alpha_K$ outside $t'_i$ for the class $K$ of $i$. If
+$p' \not\subseteq p$, every such model violates $p'$. If some $d \in C'$ lies above no $c \in C$,
+choose every $\beta_c$ outside $d$, and for each class $K$ let $\alpha_K$ be $\beta_c$ for some $c$
+below the type of $K$, which exists by (iii); then no chosen atom lies in $d$. In each case
+$\tau'$ fails in a model of $\tau$.
+\end{proof}
+
+Part (c) is why condition (iii) is there: with it, the order is complete for single TTCs, and
+incompleteness can only come from unions.
+
+\begin{definition}[typing, implicant]\label{def:typing}
+A \emph{typing} is a finite antichain of non-degenerate TTCs of one arity, and
+$m \models T$ if $m \models \tau$ for some $\tau \in T$. For sets $T, T'$ of TTCs, $T \sub T'$
+means that every member of $T$ is below a member of $T'$, and $\tau \sub T$ stands for
+$\{\tau\} \sub T$. An \emph{implicant} of $T$ is a non-degenerate TTC $\psi$ with
+$[\psi] \models_\Hc [T]$, and a \emph{prime implicant} is a $\sub$-maximal implicant.
+\end{definition}
+
+\begin{lemma}\label{lem:atomic}
+A non-degenerate TTC $\psi$ is an implicant of $T$ iff every atomic TTC below $\psi$ is below a
+member of $T$. In particular, an atomic TTC is an implicant of $T$ iff it is below a member of $T$.
+\end{lemma}
+\begin{proof}
+By Lemma~\ref{lem:order}(b) the models of $\psi$ are the $m$ with $\psi_m \sub \psi$, and
+$m \models T$ iff $\psi_m \sub T$.
+\end{proof}
+
+\paragraph{Operations.}
+For $n$-ary TTCs $\tau = \ttc{t_1,\dots,t_n}{p}{C}$ and $\tau' = \ttc{t'_1,\dots,t'_n}{p'}{C'}$:
+\begin{itemize}
+\item $\tau \sqcap \tau' = \norm{(t_1 \land t'_1,\dots,t_n \land t'_n \mid p \cup p' \mid C \cup C')}$, and
+  $m \models \tau \sqcap \tau'$ iff $m \models \tau$ and $m \models \tau'$.
+\item $\forget_i(\tau)$ replaces $t_i$ by $\top$, removes $i$ from its class, adds $t_i$ to $C$ and
+  normalises. It expresses $\exists x_i.[\tau]$ and keeps the arity.
+\item For an $m$-ary TTC $\rho = \ttc{s_1,\dots,s_m}{q}{D}$ and indices
+  $i_1,\dots,i_m \le n$, $\inst(\rho; i_1,\dots,i_m)$ is the normalised $n$-ary TTC with column types
+  $t_j = \bigand\{s_l \mid i_l = j\}$, partition generated by the pairs $(i_l, i_{l'})$ with
+  $l \sim_q l'$, and constraints $D$. It expresses $[\rho](x_{i_1},\dots,x_{i_m})$, also when
+  indices repeat.
+\end{itemize}
+On typings, $T \sqcap T'$, $\forget_i(T)$ and $\inst(T; i_1,\dots,i_m)$ apply these to all members
+and discard degenerate and non-maximal results. $\proj_{j_1,\dots,j_m}(T)$, for distinct indices
+$j_l$, forgets all other columns, deletes them, and arranges the rest in the order
+$j_1,\dots,j_m$.
+
+% =====================================================================
+\section{Consensus and saturation}\label{sec:cons}
+
+\begin{definition}[consensus]\label{def:cons}
+Let $\tau = \ttc{t_1,\dots,t_n}{p}{C}$ and $\tau' = \ttc{t'_1,\dots,t'_n}{p'}{C'}$.
+\begin{itemize}
+\item For non-empty $J \subseteq \{1,\dots,n\}$, $S \subseteq C$ and $S' \subseteq C'$ let
+  $X = \bigand_{j\in J} t_j \land \bigand S$ and $X' = \bigand_{j\in J} t'_j \land \bigand S'$, and
+  \begin{gather*}
+    \tau \oJ{J}{S,S'} \tau' \;=\;
+    \bigl\lVert\, (u_1,\dots,u_n \mid p \cup p' \cup J\times J \mid (C\setminus S) \cup (C'\setminus S')) \,\bigr\rVert,
+    \\[0.2em]
+    \text{where}\quad u_i = X \lor X' \ \text{ for } i \in J \quad\text{and}\quad u_i = t_i \land t'_i \ \text{ for } i \notin J.
+  \end{gather*}
+\item $\tau \oE \tau' = \norm{(t_1\land t'_1,\dots,t_n\land t'_n \mid p\cup p' \mid \{c \lor c' \mid c\in C,\ c'\in C'\})}$.
+\end{itemize}
+$\Cons(\tau,\tau')$ is the set of all non-degenerate TTCs of these two forms.
+\end{definition}
+
+The paper's Definition~7 is the case $S = S' = \emptyset$. The sets $S$ and $S'$ name the
+constraints that the merged column is asked to witness, and its type is restricted accordingly.
+
+\begin{lemma}[soundness]\label{lem:sound}
+If $\rho \in \Cons(\tau,\tau')$ and $m \models \rho$, then $m \models \tau$ or $m \models \tau'$.
+\end{lemma}
+\begin{proof}
+Let $m = (\alpha,e,A) \models \rho = \tau \oJ{J}{S,S'} \tau'$. The indices in $J$ lie in one class
+of $\rho$, so $\alpha_j$ is the same atom $\beta$ for all $j \in J$, and $\beta \le X \lor X'$. Say
+$\beta \le X$; the other case is symmetric. Then $\alpha_j \le t_j$ for $j \in J$,
+$\alpha_i \le t_i \land t'_i \le t_i$ for $i \notin J$, and $p \subseteq e$. Every $c \in S$ contains
+$\beta \in A$, and every $c \in C \setminus S$ lies above a constraint of $\rho$. So $m \models \tau$.
+Now let $m \models \rho = \tau \oE \tau'$, whose column types and partition are those of
+$\tau \sqcap \tau'$. If some $c \in C$ contains no atom of $A$, then every $c' \in C'$ does,
+because $c \lor c'$ lies above a constraint of $\rho$; so $m \models \tau'$. Otherwise
+$m \models \tau$.
+\end{proof}
+
+\begin{lemma}[covering]\label{lem:cover}
+Let $\psi = \ttc{\psi_1,\dots,\psi_n}{q}{D}$ be a non-degenerate TTC and $r', r'' \ne \bot$.
+\begin{enumerate}[label=(\alph*)]
+\item Let $K$ be a class of $q$ whose type is $r' \lor r''$. For $r \in \{r', r''\}$ let $\psi[K{:=}r]$
+  be $\psi$ with the type of $K$ replaced by $r$ and constraints $\min(D \cup \{r\})$. If
+  $\psi[K{:=}r'] \sub \varphi'$ and $\psi[K{:=}r''] \sub \varphi''$, then
+  $\psi \sub \varphi' \oJ{K}{S',S''} \varphi''$, where $S'$ is the set of constraints of $\varphi'$
+  that lie above no element of $D$, and $S''$ likewise for $\varphi''$.
+\item Let $c \in D$ with $c = r' \lor r''$. For $r \in \{r', r''\}$ let $\psi[c{:=}r]$ be $\psi$ with
+  constraints $\min((D \setminus \{c\}) \cup \{r\})$. If $\psi[c{:=}r'] \sub \varphi'$ and
+  $\psi[c{:=}r''] \sub \varphi''$, then $\psi \sub \varphi' \oE \varphi''$.
+\end{enumerate}
+In both cases the consensus is non-degenerate, because $\psi$ is.
+\end{lemma}
+\begin{proof}
+(a) Write $\varphi' = \ttc{s'_1,\dots,s'_n}{p'}{C'}$ and similarly $\varphi''$. From
+$\psi[K{:=}r'] \sub \varphi'$ we get $r' \le s'_k$ for $k \in K$, $\psi_k \le s'_k$ for $k \notin K$,
+$p' \subseteq q$, and every constraint in $C'$ lies above an element of $D \cup \{r'\}$. For a
+constraint in $S'$ that element can only be $r'$. Hence
+$r' \le X' = \bigand_{k\in K} s'_k \land \bigand S'$, and likewise $r'' \le X''$. Let $\rho$ be the
+consensus, with column types $u_i$ before normalisation. Then $\psi_k = r' \lor r'' \le X' \lor X'' = u_k$
+for $k \in K$ and $\psi_k \le s'_k \land s''_k = u_k$ for $k \notin K$. The partition of $\rho$ is
+generated by $p' \cup p'' \cup K \times K \subseteq q$, and $\psi$ is constant on the classes of
+$q$, so $\psi_k$ is also below the normalised column types of $\rho$. Finally every constraint of
+$\rho$ lies above an element of $D$: those from $C' \setminus S'$ and $C'' \setminus S''$ by the
+choice of $S'$ and $S''$, and the column types of $\rho$ because they lie above $\psi_k$ and $D$
+has an element below $\psi_k$.
+
+(b) Column types and partitions are handled as in (a). A constraint $c' \lor c''$ of the consensus
+has $c'$ above some $d' \in (D \setminus\{c\}) \cup \{r'\}$ and $c''$ above some
+$d'' \in (D \setminus\{c\}) \cup \{r''\}$. If $d' \in D$ or $d'' \in D$ we are done; otherwise
+$c' \lor c'' \ge r' \lor r'' = c \in D$.
+\end{proof}
+
+\begin{definition}[weight]\label{def:weight}
+For a non-degenerate TTC $\psi = \ttc{\psi_1,\dots,\psi_n}{q}{D}$ let
+\[
+  w(\psi) \;=\; \sum_{K} \clog{|\psi_K|} \;+\; \sum_{c \in D^\circ} \clog{|c|},
+\]
+where $K$ ranges over the classes of $q$, $\psi_K$ is the type of $K$, and $D^\circ$ is the set of
+constraints of $\psi$ that are not column types. So $w(\psi) = 0$ iff $\psi$ is atomic, and
+$w(\psi) \le (n + |D^\circ|)\clog{N}$.
+\end{definition}
+
+\begin{lemma}[splitting]\label{lem:split}
+Every non-degenerate TTC $\psi$ with $w(\psi) > 0$ can be split as in Lemma~\ref{lem:cover}(a) or
+(b) into two TTCs of smaller weight.
+\end{lemma}
+\begin{proof}
+If some class $K$ has $|\psi_K| \ge 2$, split $\psi_K$ into disjoint $r', r''$ with
+$\lceil|\psi_K|/2\rceil$ and $\lfloor|\psi_K|/2\rfloor$ atoms. In $\psi[K{:=}r']$ the class $K$
+contributes $\clog{|\psi_K|}-1$, the new constraint $r'$ is a column type, and every other constraint
+that survives the $\min$ was a constraint of $\psi$ and is a column type of $\psi[K{:=}r']$ unless
+it was in $D^\circ$. So the weight drops by at least one, and the same holds for $r''$. Otherwise
+all column types are atoms, and some $c \in D$ has $|c| \ge 2$ and lies in $D^\circ$; split $c$ in
+the same way, which replaces $c$ in $D^\circ$ by at most one constraint with at most
+$\lceil|c|/2\rceil$ atoms.
+\end{proof}
+
+\begin{lemma}[levelled covering]\label{lem:level}
+Let $T_0, T_1, \dots$ be typings with $[T_r] \equiv_\Hc [T_0]$ and $T_r \sub T_{r+1}$ for all $r$,
+such that every member of $\Cons(\tau,\tau')$ with $\tau,\tau' \in T_r$ is below a member of
+$T_{r+1}$. Then every implicant $\psi$ of $T_0$ is below a member of $T_{w(\psi)}$.
+\end{lemma}
+\begin{proof}
+By induction on $w(\psi)$. If $w(\psi) = 0$ then $\psi$ is atomic and Lemma~\ref{lem:atomic}
+applies. Otherwise split $\psi$ by Lemma~\ref{lem:split}. Both parts are below $\psi$, hence
+implicants, and of smaller weight, so by induction and $T_r \sub T_{r+1}$ they are below members
+$\varphi', \varphi''$ of $T_{w(\psi)-1}$. By Lemma~\ref{lem:cover}, $\psi$ is below a member of
+$\Cons(\varphi',\varphi'')$, hence below a member of $T_{w(\psi)}$.
+\end{proof}
+
+\begin{definition}\label{def:saturated}
+A typing $T$ is \emph{saturated} if every member of $\Cons(\tau,\tau')$ with $\tau,\tau' \in T$ is
+below a member of $T$.
+\end{definition}
+
+\begin{theorem}[completeness]\label{thm:complete}
+If $T$ is saturated, every implicant of $T$ is below a member of $T$.
+\end{theorem}
+\begin{proof}
+Lemma~\ref{lem:level} for the constant sequence $T_r = T$.
+\end{proof}
+
+This replaces Lemma~15 of the paper. The step that failed there, ``$\psi = \psi' \oplus \psi''$
+followed by monotonicity'', is replaced by Lemma~\ref{lem:cover}, which builds the covering
+consensus directly from the two TTCs of $T$ that cover the parts. Monotonicity of the consensus is
+not used, so discarding non-maximal TTCs needs no separate justification.
+
+\subsection{Which members of the family are needed}
+
+\begin{lemma}[pruning]\label{lem:prune}
+Let $\rho = \tau \oJ{J}{S,S'} \tau'$ and let $q$ be the equivalence generated by $p \cup p'$.
+\begin{enumerate}[label=(\alph*)]
+\item $\rho \sub \tau \oJ{J}{\bar S,S'} \tau'$ for $\bar S = \{c \in C \mid X \le c\} \supseteq S$, and
+  both have the same $X$.
+\item If $c \in S$ and $t_k \land t'_k \le c$ for some $k \notin J$, then
+  $\rho \sub \tau \oJ{J}{S\setminus\{c\},\,S'} \tau'$.
+\item If $X \le X'$, in particular if $X = \bot$, then $\rho \sub \tau'$.
+\item If $j \in J$, $j' \notin J$ and $j \sim_q j'$, then $\rho \sub \tau \oJ{J\cup\{j'\}}{S,S'} \tau'$.
+\item If a class $K$ of $q$ with $K \cap J = \emptyset$ has $\bigand_{i\in K}(t_i \land t'_i) = \bot$,
+  then $\rho$ is degenerate. If any class of $q$ has this property, $\tau \oE \tau'$ is degenerate.
+\end{enumerate}
+Parts (a)--(c) hold symmetrically with the roles of $\tau$ and $\tau'$ exchanged.
+\end{lemma}
+\begin{proof}
+In each case compare column types, partitions and constraints. (a) Same column types and
+partition, fewer constraints. (b) The right-hand side has $J$-columns above $X \lor X'$, the same
+other columns and partition, and the constraints of $\rho$ together with $c$; but $c$ lies above
+column $k$ of $\rho$, hence above a constraint of $\rho$. (c) The $J$-columns of $\rho$ have type
+$X' \le t'_j$, the others lie below $t'_i$, the partition contains $p'$, the constraints in
+$C' \setminus S'$ are kept, and those in $S'$ lie above $X'$. (d) The partitions agree. On the class
+containing $J$, $\rho$ has the type $(X \lor X') \land t_{j'} \land t'_{j'} \land y$, where $y$
+collects the remaining members outside $J$, and this is below
+$((X \land t_{j'}) \lor (X' \land t'_{j'})) \land y$, the type on the right-hand side. All other
+column types agree, and so do the constraints before normalisation. (e) The normalised type of
+that class is $\bot$, and it is among the constraints.
+\end{proof}
+
+Call a constraint $c$ of $\tau$ a \emph{generator} for $J$ if $t_k \land t'_k \not\le c$ for all
+$k \notin J$. Let $\Conso(\tau,\tau')$ consist of the non-degenerate $\tau \oE \tau'$ and
+$\tau \oJ{J}{S,S'} \tau'$ such that
+\begin{itemize}
+\item $J$ is a non-empty union of classes of $q$ that contains every class whose meet type is $\bot$,
+\item $S = \{c \in C \mid X \le c\}$ for some $X = \bigand_{j\in J} t_j \land \bigand G$ with $G$ a
+  set of generators, and likewise $S'$ and $X'$, and
+\item $X \not\le X'$ and $X' \not\le X$.
+\end{itemize}
+By Lemma~\ref{lem:prune}, applied in the order (d), (e), (b), (a), (c), every member of
+$\Cons(\tau,\tau')$ is below $\tau$, below $\tau'$, or below a member of $\Conso(\tau,\tau')$.
+Algorithm~\ref{alg:cons} computes $\Conso$. It takes the place of Algorithms~3 and~4 of the paper;
+parts (c), (d) and (e) are the valid forms of items 1, 2, 4, 5 and 6 of the paper's Lemma~17.
+
+\begin{algorithm}[t]
+\caption{Consensus family of two $n$-ary TTCs $\tau = \ttc{t_1,\dots,t_n}{p}{C}$, $\tau' = \ttc{t'_1,\dots,t'_n}{p'}{C'}$}\label{alg:cons}
+\begin{algorithmic}[1]
+\Function{Consensus}{$\tau,\tau'$}
+  \State $q \gets$ the equivalence generated by $p \cup p'$
+  \State $F \gets$ the union of the classes $K$ of $q$ with $\bigand_{i\in K}(t_i\land t'_i) = \bot$
+  \State $R \gets \emptyset$;\quad \textbf{if} $F = \emptyset$ \textbf{then} $R \gets \{\tau \oE \tau'\}$
+  \ForAll{non-empty unions $J$ of classes of $q$ with $F \subseteq J$}
+    \State $\mathcal{D} \gets \fn{Discharge}(\tau,\tau',J,\bigand_{j\in J} t_j)$;\quad
+           $\mathcal{D}' \gets \fn{Discharge}(\tau',\tau,J,\bigand_{j\in J} t'_j)$
+    \ForAll{$(S,X) \in \mathcal{D}$ and $(S',X') \in \mathcal{D}'$ with $X \not\le X'$ and $X' \not\le X$}
+      \State $R \gets R \cup \{\tau \oJ{J}{S,S'} \tau'\}$
+    \EndFor
+  \EndFor
+  \State \Return the non-degenerate members of $R$
+\EndFunction
+\Function{Discharge}{$\tau,\tau',J,L$}
+  \State $G \gets \{c \in C \mid t_k \land t'_k \not\le c \text{ for all } k \notin J\}$ \Comment{generators}
+  \State $\mathcal{X} \gets \{L\}$;\quad close $\mathcal{X}$ under $X \mapsto X \land c$ for $c \in G$
+  \State \Return $\{(\{c \in C \mid X \le c\},\, X) \mid X \in \mathcal{X},\ X \ne \bot\}$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Saturation}
+
+For a finite set $Z$ of TTCs of one arity, $\fn{Reduce}(Z)$ discards the degenerate members,
+replaces the members of each shape, with constraint sets $C_1,\dots,C_j$, by the single TTC of
+that shape with constraints $\min\{c_1 \lor \dots \lor c_j \mid c_i \in C_i\}$, and returns the
+maximal members of the result. Merging TTCs of one shape is an iterated existential consensus, so
+$[\fn{Reduce}(Z)] \equiv_\Hc [Z]$, every non-degenerate member of $Z$ is below a member of $\fn{Reduce}(Z)$, and $\fn{Reduce}(Z)$ is a
+typing with at most one TTC of each shape.
+
+\begin{algorithm}[t]
+\caption{Saturation}\label{alg:sat}
+\begin{algorithmic}[1]
+\Function{Saturate}{$T$} \Comment{$T$ a finite set of TTCs of one arity}
+  \State $T \gets \fn{Reduce}(T)$
+  \Repeat
+    \State $T_{\mathrm{old}} \gets T$
+    \State $T \gets \fn{Reduce}(T \cup \bigcup_{\tau,\tau'\in T} \fn{Consensus}(\tau,\tau'))$
+  \Until{$T = T_{\mathrm{old}}$}
+  \State \Return $T$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\begin{theorem}[saturation]\label{thm:sat}
+For every finite set $T$ of non-degenerate $n$-ary TTCs, $\fn{Saturate}(T)$ terminates and
+returns the set $\sat(T)$ of prime implicants of $T$. Moreover
+\begin{enumerate}[label=(\alph*)]
+\item $[\sat(T)] \equiv_\Hc [T]$ and $\sat(T)$ is saturated;
+\item the loop body is executed at most $W(T)+1$ times, where $W(T)$ is the largest weight of a
+  prime implicant of $T$, and $W(T) \le (n+c)\clog{N}$ if no prime implicant has more than $c$
+  constraints that are not column types.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Let $T_0$ be the value after line~2 and $T_r$ the value after $r$ executions of the loop body. By
+Lemma~\ref{lem:sound} and the properties of \fn{Reduce}, all $T_r$ are typings with
+$[T_r] \equiv_\Hc [T]$, and $T_r \sub T_{r+1}$. By Lemma~\ref{lem:prune} every member of
+$\Cons(\tau,\tau')$ with $\tau,\tau' \in T_r$ is below a member of
+$T_r \cup \Conso(\tau,\tau')$, hence of $T_{r+1}$. So Lemma~\ref{lem:level} applies: a prime implicant
+$\pi$ is below a member of $T_r$ whenever $r \ge w(\pi)$. That member is an implicant, hence equal to
+$\pi$. For $r \ge W(T)$, therefore, $T_r$ contains every prime implicant, and being an antichain of
+implicants it contains nothing else. So $T_r$ is the set of prime implicants for all
+$r \ge W(T)$, and the loop stops after at most $W(T)+1$ executions. If it stops earlier, with
+$T_{r+1} = T_r$, the sequence is constant from $r$ on and the same holds. The set of prime
+implicants is saturated, because every member of $\Cons(\tau,\tau')$ is an implicant by
+Lemma~\ref{lem:sound} and every implicant is below a prime implicant. The bound on $W(T)$ is
+Definition~\ref{def:weight}.
+\end{proof}
+
+\begin{theorem}[containment]\label{thm:contain}
+For typings $T_1, T_2$ of the same arity, $[T_1] \models_\Hc [T_2]$ iff $T_1 \sub \sat(T_2)$, and
+$[T_1] \equiv_\Hc [T_2]$ iff $\sat(T_1) = \sat(T_2)$.
+\end{theorem}
+\begin{proof}
+If $T_1 \sub \sat(T_2)$ then $[T_1] \models_\Hc [\sat(T_2)] \equiv_\Hc [T_2]$ by
+Lemma~\ref{lem:order}(c). Conversely every $\tau \in T_1$ is an implicant of $T_2$, and every
+implicant is below a prime implicant because there are finitely many TTCs. The second claim holds
+because the set of prime implicants of $T$ depends only on $[T]$.
+\end{proof}
+
+% =====================================================================
+\section{The algorithm for type programs}\label{sec:alg}
+
+Let $\vartheta$ be a type program whose element variables, free and bound, are renamed apart and
+listed as $x_1,\dots,x_n$. Algorithm~\ref{alg:typing} computes an $n$-ary typing for $\vartheta$
+under an environment $\eta$ that maps each free relation variable to a typing of its arity. Every
+typing it returns is saturated. The typing of $\vartheta$ itself is
+$\typ{\vartheta} = \fn{Saturate}(\proj_{f_1,\dots,f_l}(\fn{Typing}(\vartheta,\emptyset)))$, where
+$x_{f_1},\dots,x_{f_l}$ are the free element variables of $\vartheta$.
+
+\begin{algorithm}[t]
+\caption{Typing of a type program}\label{alg:typing}
+\begin{algorithmic}[1]
+\Function{Typing}{$\vartheta,\eta$}
+  \State \textbf{if} $\vartheta = \bot$ \textbf{then return} $\emptyset$
+  \State \textbf{if} $\vartheta = (x_i \doteq x_j)$ \textbf{then return} $\fn{Reduce}(\{\norm{(\top,\dots,\top \mid \{(i,j)\} \mid \emptyset)}\})$
+  \State \textbf{if} $\vartheta = \ell(x_i)$ for a type literal $\ell$ \textbf{then return} $\fn{Reduce}(\{\norm{(\top,\dots,\ell,\dots,\top \mid \id \mid \emptyset)}\})$
+  \State \textbf{if} $\vartheta = r(x_{i_1},\dots,x_{i_m})$ \textbf{then return} $\fn{Saturate}(\inst(\eta(r); i_1,\dots,i_m))$
+  \State \textbf{if} $\vartheta = \psi \land \chi$ \textbf{then return} $\fn{Saturate}(\fn{Typing}(\psi,\eta) \sqcap \fn{Typing}(\chi,\eta))$
+  \State \textbf{if} $\vartheta = \psi \lor \chi$ \textbf{then return} $\fn{Saturate}(\fn{Typing}(\psi,\eta) \cup \fn{Typing}(\chi,\eta))$
+  \State \textbf{if} $\vartheta = \exists x_i.\psi$ \textbf{then return} $\fn{Saturate}(\forget_i(\fn{Typing}(\psi,\eta)))$
+  \If{$\vartheta = [\,r(x_{j_1},\dots,x_{j_m}) \equiv \varphi\,]\,\psi$}
+    \State $R \gets \emptyset$
+    \Repeat
+      \State $R_{\mathrm{old}} \gets R$;\quad $R \gets \fn{Saturate}(\proj_{j_1,\dots,j_m}(\fn{Typing}(\varphi,\eta[r \mapsto R])))$
+    \Until{$R = R_{\mathrm{old}}$}
+    \State \Return $\fn{Typing}(\psi,\eta[r \mapsto R])$
+  \EndIf
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+This fixes two gaps in the paper's Definition~6: relation atoms may have arbitrary argument lists,
+handled by $\inst$, and an existential quantifier keeps the arity, so that $\sqcap$ and $\cup$ are
+only applied to typings of the same arity.
+
+\begin{lemma}\label{lem:typing}
+$[\fn{Typing}(\vartheta,\eta)]$ is equivalent under $\Hc$ to $\vartheta$ with each free relation
+variable $r$ interpreted by $[\eta(r)]$. The loop for a definition of arity $m$ is executed at most
+$|\Mod_m|+1$ times. In particular $[\typ{\vartheta}] \equiv_\Hc \vartheta$ for every type program
+$\vartheta$ without free relation variables.
+\end{lemma}
+\begin{proof}
+By induction on $\vartheta$, using the properties of the operations in Section~\ref{sec:ttc} and
+Theorem~\ref{thm:sat}(a). For a definition, the induction hypothesis shows that the successive
+values of $R$ denote the stages of the fixpoint iteration of $\varphi$, uniformly in all
+interpretations. By Theorem~\ref{thm:contain} they are the canonical forms of these stages. The
+stages increase, so as long as $R$ changes, the set of abstract models satisfying $[R]$ grows
+strictly. When $R$ no longer changes, the stage is a fixpoint, and it is the least one because
+every stage is below every fixpoint.
+\end{proof}
+
+\begin{theorem}[decision procedure]\label{thm:decide}
+Let $\vartheta_1, \vartheta_2$ be type programs without free relation variables and with the same
+free element variables. Then $\vartheta_1 \models_\Hc \vartheta_2$ iff
+$\typ{\vartheta_1} \sub \typ{\vartheta_2}$, and $\vartheta_1$ is unsatisfiable under $\Hc$ iff
+$\typ{\vartheta_1} = \emptyset$.
+\end{theorem}
+\begin{proof}
+Lemma~\ref{lem:typing} and Theorem~\ref{thm:contain}; a non-empty typing is satisfiable because
+its members are non-degenerate.
+\end{proof}
+
+To type-check a Datalog program $\varphi$ whose negations apply to type symbols only, one computes
+the type program $\lceil\varphi\rceil$ as in Fig.~3 of the paper and applies
+Theorem~\ref{thm:decide} to $\lceil\varphi\rceil$ and the declared type, or tests
+$\typ{\lceil\varphi\rceil} = \emptyset$ to detect a type error.
+
+% =====================================================================
+\section{Refined examples}\label{sec:ex}
+
+All results in this section were computed with a reference implementation of
+Algorithms~\ref{alg:cons} and~\ref{alg:sat} and checked against the exact semantics. Type symbols
+are independent unless a hierarchy is stated. For a consensus over $J$ we give the pair $(X, X')$;
+$S$ and $S'$ are then the constraints above $X$ and $X'$.
+
+\begin{example}[the basic merge]
+$T = \{(a\land b),\ (a\land\lnot b)\}$. For $J = \{1\}$ the only choice is $(X,X') = (a\land b,\ a\land\lnot b)$,
+which discharges both column constraints and gives $(a)$. So $\sat(T) = \{(a)\}$. With
+Definition~7 as printed the result was $\ttc{a}{\id}{\{a\land b,\ a\land\lnot b\}}$, which does not
+cover $(a)$.
+\end{example}
+
+\begin{example}[Fig.~4 of the paper]
+$T' = \{(a\lor b,\ a),\ (c\lor d,\ a)\}$, with $a,b,c,d$ pairwise disjoint as drawn or independent.
+For $J = \{1\}$ and $(X,X') = (a\lor b,\ c\lor d)$ the constraint $c \lor d$ of the second TTC is
+discharged, and the result is $(a\lor b\lor c\lor d,\ a)$ with trivial constraints. It is above
+both operands, so $\sat(T') = \{(a\lor b\lor c\lor d,\ a)\}$, and $(b\lor c,\ a) \sub \sat(T')$ as
+the paper intends.
+\end{example}
+
+\begin{example}[Fig.~5 of the paper]
+$T' = \{(a,a),\ (b,b)\}$. If $a \land b = \bot$, the meet types are $\bot$, so $J = \{1,2\}$ is
+forced, $(X,X') = (a,b)$, and
+\[
+  \sat(T') = \{(a,a),\ (b,b),\ (a\lor b,\ a\lor b \mid \{\{1,2\}\})\}.
+\]
+If $a$ and $b$ overlap, $J = \{1\}$ and $J = \{2\}$ contribute as well, and
+\[
+  \sat(T') = \{(a,a),\ (b,b),\ (a\lor b,\ a\lor b \mid \{\{1,2\}\}),\ (a\lor b,\ a\land b),\ (a\land b,\ a\lor b)\}.
+\]
+In both cases $(a\lor b,\ a\lor b \mid \{\{1,2\}\}) \sub \sat(T')$. The paper's Algorithm~4 missed
+the overlapping case.
+\end{example}
+
+\begin{example}[a constraint discharged by the merged column]\label{ex:discharge}
+$T_2 = \{\ttc{a\lor b}{\id}{\{a\}},\ (c)\}$. For $J = \{1\}$ the first TTC has two discharge sets:
+with $X = a \lor b$ the constraint $a$ is kept, and with $X = a$ it is discharged. So the pair has
+two consensuses,
+\[
+  \ttc{a\lor b\lor c}{\id}{\{a\}} \qquad\text{and}\qquad (a\lor c),
+\]
+and $\sat(T_2)$ consists of these two. Both readings of Definition~7 discussed in the review miss
+$(a\lor c)$.
+
+At the level of type programs, let $\vartheta_1 = a(x) \lor c(x)$ and
+$\vartheta_2 = \bigl((a(x)\lor b(x)) \land \exists y.\,a(y)\bigr) \lor c(x)$. Translating $\vartheta_2$
+without saturation gives $\{(a),\ \ttc{b}{\id}{\{a,b\}},\ (c)\}$, and saturating this takes two rounds:
+\begin{align*}
+  \text{round 1:}\quad & \ttc{a\lor b}{\id}{\{a\}},\quad (a\lor c),\quad \ttc{b\lor c}{\id}{\{a,\ b\lor c\}};\\
+  \text{round 2:}\quad & (a\lor c),\quad \ttc{a\lor b\lor c}{\id}{\{a\}}.
+\end{align*}
+The result is $\sat(T_2)$ again, as it must be for a canonical form, since $[T_2]$ is equivalent
+to $\vartheta_2$. With $\typ{\vartheta_1} = \{(a\lor c)\}$ the check finds
+$\vartheta_1 \models \vartheta_2$ and $\vartheta_2 \not\models \vartheta_1$.
+\end{example}
+
+\begin{example}[several results from one pair]\label{ex:multi}
+For $\tau = \ttc{\top}{\id}{\{a,b\}}$ and $\tau' = (c)$, the discharge sets of $\tau$ for $J=\{1\}$
+give $X \in \{\top,\ a,\ b,\ a\land b\}$. The choice $X = \top$ is dropped because $X' = c \le X$.
+The other three give
+\[
+  (a\lor c \mid \id \mid \{b,\ a\lor c\}),\qquad (b\lor c \mid \id \mid \{a,\ b\lor c\}),\qquad ((a\land b)\lor c),
+\]
+and $\sat(\{\tau,\tau'\})$ consists of these three and $\tau$. They are pairwise incomparable, so
+no single-valued consensus can be complete.
+\end{example}
+
+\begin{example}[existential consensus, from the paper]
+With the hierarchy $a \lor b \to c$, $T' = \{\ttc{c}{\id}{\{a\}},\ \ttc{c}{\id}{\{b\}}\}$ has
+$\sat(T') = \{\ttc{c}{\id}{\{a\lor b\}}\}$. Both members have the same shape, so \fn{Reduce}
+already merges them.
+\end{example}
+
+\begin{example}[normalisation]
+With $\tysym{female} \land \tysym{male} = \bot$, the query $\tysym{spouse}(x,y) \land x \doteq y$
+has the typing
+$\{(\tysym{female},\tysym{male}),\ (\tysym{male},\tysym{female})\} \sqcap \{(\top,\top \mid \{\{1,2\}\})\}$.
+Both meets have column types $\bot$, and with the corrected $\norm{\cdot}$ this puts $\bot$ among
+their constraints. They are degenerate, the typing is $\emptyset$, and the type is $\bot$, as the
+paper claims.
+\end{example}
+
+\begin{example}[a recursive type program]
+The type of the reflexive transitive closure in Section~2 of the paper is
+\[
+  \vartheta \;=\; [\,s(x,y) \equiv x \doteq y \lor \exists z.\,(a(x) \land b(z) \land s(z,y))\,]\ s(x,y).
+\]
+Algorithm~\ref{alg:typing} computes $R_1 = \{(\top,\top \mid \{\{1,2\}\})\}$ and
+$R_2 = R_1 \cup \{(a,b)\}$. In the second step $\inst(R_1; z,y)$ equates $z$ and $y$, the meet with
+$a(x)$ and $b(z)$ gives $(a, b, b \mid \{\{2,3\}\})$ on the columns $(x,y,z)$, and forgetting $z$
+leaves $(a,b)$. In the third step the new member $(a,b)$ of $R_2$ contributes
+$\ttc{a,\ b}{\id}{\{a\land b\}}$, which is below $(a,b)$, so $R_3 = R_2$. Hence
+$\typ{\vartheta} = \{(\top,\top \mid \{\{1,2\}\}),\ (a,b)\}$, the typing of
+$x \doteq y \lor (a(x) \land b(y))$, as stated in the paper.
+\end{example}
+
+\begin{example}[a family with doubly exponential saturation]\label{ex:family}
+Under the trivial hierarchy let
+\[
+  T_k = \{(\lnot u_j,\ u_j),\ (u_j,\ \lnot u_j) \mid 1 \le j \le k\}.
+\]
+$[T_k]$ says that $x_1$ and $x_2$ lie in different atoms, and $\sat(T_k)$ consists of all
+$(s, \lnot s)$ with $s \notin \{\bot,\top\}$ (Proposition~\ref{prop:lower}).
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+$k$ & atoms $N$ & $|T_k|$ & $|\sat(T_k)| = 2^N - 2$ & rounds that change $T$ & $W(T_k)$ \\
+\midrule
+1 & 2 & 2 & 2 & 0 & 0\\
+2 & 4 & 4 & 14 & 2 & 2\\
+3 & 8 & 6 & 254 & 4 & 5\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{example}
+
+% =====================================================================
+\section{Complexity}\label{sec:complexity}
+
+\subsection{Size of saturated typings}
+
+\begin{proposition}[upper bounds]\label{prop:upper}
+Let $T$ be an $n$-ary typing.
+\begin{enumerate}[label=(\alph*)]
+\item Distinct prime implicants of $T$ have distinct shapes. Hence
+  $|\sat(T)| \le \sum_p (2^N-1)^{|p|} \le B_n 2^{Nn}$, where $p$ ranges over the partitions of
+  $\{1,\dots,n\}$ and $|p|$ is the number of classes of $p$.
+\item Every TTC has at most $\spn$ constraints.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) If $\pi_1, \pi_2$ are implicants of the same shape, then $\pi_1 \oE \pi_2$ has that shape, is
+non-degenerate, is an implicant by Lemma~\ref{lem:sound}, and is above both. (b) Sperner's
+theorem~\cite{sperner}.
+\end{proof}
+
+\begin{proposition}[lower bounds]\label{prop:lower}
+All hierarchies are trivial, so $N = 2^k$ for $k$ type symbols.
+\begin{enumerate}[label=(\alph*)]
+\item For $k, m \ge 1$ let
+  $\vartheta_{k,m} = \bigand_{i=1}^{m} \bigor_{j=1}^{k} \bigl((u_j(x_i)\land\lnot u_j(y_i)) \lor (\lnot u_j(x_i)\land u_j(y_i))\bigr)$,
+  a flat type program of size $O(km)$ and arity $2m$. Then $\typ{\vartheta_{k,m}}$ consists of the
+  $(2^N-2)^m$ TTCs $(s_1,\lnot s_1,\dots,s_m,\lnot s_m)$ with $s_i \notin \{\bot,\top\}$. For $m = 1$
+  the typing before saturation is $T_k$ of Example~\ref{ex:family}, with $2k$ members.
+\item For one type symbol $u$ and $m \ge 1$, the typing of arity $2m$ with the $m+1$ members
+  $(\lnot u,\dots,\lnot u,\top,\dots,\top)$ and, for $i \le m$, the TTC with $u$ in columns $i$ and
+  $m+i$ and $\top$ elsewhere, has at least $2^m$ prime implicants.
+\item The $0$-ary typing $\{\ttc{\,}{\,}{\{a_i,b_i\}} \mid i \le m\}$ over $2m$ type symbols saturates
+  to a single TTC with $2^m$ constraints.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) $\vartheta_{k,m}$ says that $x_i$ and $y_i$ lie in different atoms for every $i$. A
+non-degenerate TTC is an implicant iff, for every $i$, the columns of $x_i$ and $y_i$ are in
+different classes and have disjoint types; otherwise it has a model in which they share an atom.
+Every such TTC is below $(s_1,\lnot s_1,\dots,s_m,\lnot s_m)$, where $s_i$ is its type for $x_i$,
+and these are implicants. (b) This is the Boolean function
+$\bigor_i (x_i \land y_i) \lor \bigand_i \lnot x_i$, whose prime implicants include
+$\bigand_{i\in I} y_i \land \bigand_{i\notin I} \lnot x_i$ for every $I \subseteq \{1,\dots,m\}$.
+Over a two-atom algebra a Boolean prime implicant, read as a TTC with identity partition, is a
+prime implicant in our sense: a TTC above it has the identity partition, its column types form an
+implicant term because constraints can be witnessed outside the columns, and its constraints are
+then forced. (c) Merging the $m$ members gives the constraints $z_1 \lor \dots \lor z_m$ with
+$z_i \in \{a_i,b_i\}$, which form an antichain.
+\end{proof}
+
+In the Boolean case a DNF with $m$ terms has at most $2^m-1$ prime implicants~\cite{chandra,sloan}.
+Part (a) shows that no such bound in the number of TTCs holds here: $2k$ TTCs yield $2^{2^k}-2$
+prime implicants, because the type algebra contributes its own exponential.
+
+\begin{proposition}[size of the consensus family]\label{prop:family}
+For a pair $\tau,\tau'$ and a set $J$, let $\sigma_J$ be the number of pairs returned by
+$\fn{Discharge}(\tau,\tau',J,L)$. Then $\sigma_J \le \min(2^g, 2^N)$, where $g$ is the number of
+generators of $\tau$ for $J$ that do not lie above $L$, and \fn{Consensus} returns at most
+$1 + \sum_J \sigma_J\sigma'_J \le 1 + (2^n-1)\,4^N$ TTCs. If every constraint of $\tau$ is a column
+type, then $\sigma_J \le 1$ for all $J$.
+\end{proposition}
+\begin{proof}
+$\mathcal{X}$ is the set of meets of $L$ with sets of generators, and generators above $L$ do not
+change a meet. If $c = t_k$ is a column type, then either $k \in J$ and $c$ lies above $L$, or
+$k \notin J$ and $c$ is not a generator because $t_k \land t'_k \le c$.
+\end{proof}
+
+So when inhabitation constraints are trivial, as in most TTCs that arise from programs, the
+repaired consensus is single-valued and coincides with what the paper's examples compute. The
+factor $\sigma_J\sigma'_J$ is paid only for constraints that come from existential quantifiers.
+
+\subsection{Cost of the parts}\label{sec:cost}
+
+We count \emph{proposition operations}: $\land$, $\lor$ and the test $\le$ on type propositions.
+If propositions are stored as sets of atoms, each takes $O(N)$ bit operations after the atoms have
+been enumerated in time $O(2^k|h|)$; with BDDs, as in the paper, $N$ is replaced by the sizes of
+the BDDs involved. On formulas the test $t \le t'$ is coNP-complete, being propositional validity
+of $h \land t \to t'$.
+
+Type inference $\lceil\cdot\rceil$ replaces each extensional atom by one type atom per argument and
+is linear in the size of the program. Normalising a triple with $n$ columns and $c$ constraints
+takes $O((n+c)^2)$ proposition operations; so do $\tau \sub \tau'$, $\tau \sqcap \tau'$, $\forget_i$,
+$\inst$ and one $\oJ{J}{S,S'}$ on TTCs with $c$ and $c'$ constraints, with $c + c'$ in place of
+$c$. The existential consensus forms $cc'$ disjunctions and takes $O((n + cc')^2)$. The final
+comparison $T_1 \sub \sat(T_2)$ takes $|T_1|\cdot|\sat(T_2)|$ comparisons of TTCs.
+
+\begin{theorem}[cost of saturation]\label{thm:satcost}
+$\fn{Saturate}(T)$ takes $n\,|T|^2\, 2^{O(N)} + 2^{O(n(N + \log n))}$ proposition operations. On the
+typing of $\vartheta_{k,m}$ before saturation, any algorithm that outputs $\sat$ needs at least
+$(2^N-2)^{m}$ steps, where $n = 2m$.
+\end{theorem}
+\begin{proof}
+The first \fn{Reduce} groups $T$ by shape, merges each group and compares the results pairwise;
+a merge step handles at most $\spn^2 \le 4^N$ disjunctions. Afterwards $T$ always has at most
+$M = B_n 2^{Nn}$ members, one per shape. A round treats at most $M^2$ pairs, computes at most
+$1 + (2^n-1)4^N$ TTCs for each (Proposition~\ref{prop:family}; closing $\mathcal{X}$ takes at most
+$2^N\spn$ meets), and reduces the result. There are at most $(n + \spn)\clog{N} + 1$ rounds by
+Theorem~\ref{thm:sat}. The product is $2^{O(n(N+\log n))}$. The lower bound is
+Proposition~\ref{prop:lower}(a).
+\end{proof}
+
+\begin{theorem}[cost of the whole check]\label{thm:whole}
+Let $\vartheta$ be a type program of size $s$ with $v$ element variables whose definitions have
+arity at most $r$ and are nested to depth at most $d$. Computing $\typ{\vartheta}$ takes at most
+$s\,(|\Mod_r|+1)^d$ typing operations, each on typings of arity at most $v$ and followed by a
+saturation, hence time
+\[
+  s \cdot 2^{\,O(d\,(N + r\log(rN)) \,+\, v\,(N + \log v))} \;\subseteq\; 2^{\mathrm{poly}(s)\cdot N}.
+\]
+Deciding $\vartheta_1 \models_\Hc \vartheta_2$ by Theorem~\ref{thm:decide} takes the same time for
+$s = |\vartheta_1| + |\vartheta_2|$. For every $k$ there is a flat $\vartheta_2$ of size $O(k)$ for
+which it takes at least $2^{2^k}-2$ steps.
+\end{theorem}
+\begin{proof}
+A subformula is evaluated once for every iteration of each enclosing definition, and a definition
+of arity $m$ is iterated at most $|\Mod_m|+1 \le B_r N^r 2^N + 1$ times (Lemma~\ref{lem:typing}).
+Each evaluation is one typing operation on at most $M_v^2$ pairs of TTCs, where
+$M_v = B_v 2^{Nv}$, followed by a saturation, which costs $2^{O(v(N+\log v))}$ by
+Theorem~\ref{thm:satcost}. The lower bound is $\vartheta_{k,1}$ of Proposition~\ref{prop:lower}.
+\end{proof}
+
+Two special cases follow directly. If the hierarchy is fixed, $N$ is a constant and the bound is
+$2^{\mathrm{poly}(s)}$. If in addition $v$ and $d$ are bounded, every typing has bounded size, every
+definition is iterated a bounded number of times, and the algorithm runs in time $O(s)$. For
+programs given as sets of mutually recursive rules, evaluating all definitions of a stratum
+simultaneously replaces the factor $(|\Mod_r|+1)^d$ by the sum of the iteration counts.
+
+\subsection{Complexity of the problems}
+
+\begin{theorem}\label{thm:conp}
+Deciding $[T_1] \models_\Hc [T_2]$ for typings $T_1, T_2$ is coNP-complete. It is coNP-hard already
+for one type symbol, the trivial hierarchy, identity partitions and trivial constraints.
+\end{theorem}
+\begin{proof}
+If the containment fails, some $\tau \in T_1$ has a model that satisfies no member of $T_2$, and by
+Lemma~\ref{lem:inv}(b) it has such a model with $e = p$ and with $A$ consisting of the atoms of the
+columns and one atom for each constraint. A nondeterministic machine guesses $\tau$ and these at
+most $n + |C|$ atoms, and checks in polynomial time that they satisfy $h$ and $\tau$ and violate
+every member of $T_2$. For hardness, a DNF over $v_1,\dots,v_n$ is a tautology iff
+$\{(\top,\dots,\top)\}$ is contained in the typing with one TTC per term, whose column $i$ is $u$,
+$\lnot u$ or $\top$ according to whether the term contains $v_i$, $\lnot v_i$ or neither.
+\end{proof}
+
+The proof also gives a direct test that needs no saturation: $[T_1] \models_\Hc [T_2]$ iff every
+atomic TTC obtained from a member $\ttc{t_1,\dots,t_n}{p}{C}$ of $T_1$ by choosing one atom for
+each class and each constraint is below a member of $T_2$. There are at most $|T_1|\,N^{n+c}$ such
+TTCs.
+
+\begin{theorem}\label{thm:pi2}
+Deciding $\vartheta_1 \models_\Hc \vartheta_2$ for flat type programs is $\Pi^p_2$-complete. It is
+$\Pi^p_2$-hard already for closed formulas and the trivial hierarchy.
+\end{theorem}
+\begin{proof}
+Flat type programs are existential positive formulas over type literals and equalities. If
+$\Ic,\sigma$ satisfies $\Hc$ and $\vartheta_1$ but not $\vartheta_2$, let $\Ic'$ be the
+substructure on the values of $\sigma$ and one witness for each existential quantifier of
+$\vartheta_1$. Then $\Ic',\sigma$ still satisfies $\Hc$ and $\vartheta_1$, and not $\vartheta_2$ by
+Lemma~\ref{lem:inv}(a) for the inclusion map. So a counter-model with at most
+$|\vartheta_1| + |\vartheta_2|$ elements can be guessed, together with the witnesses, and it remains to check that $\vartheta_2$
+fails in it, which is a coNP question. This puts non-containment in $\Sigma^p_2$.
+
+For hardness take a formula $\forall x_1 \dots x_p\, \exists y_1 \dots y_q.\ \gamma$ with $\gamma$ in
+3-CNF, whose validity is $\Pi^p_2$-complete~\cite{stockmeyer}. Use type symbols $w, a_1,\dots,a_p$
+and let
+\begin{align*}
+  \vartheta_1 &= \textstyle\bigwedge_{i\le p} \exists z.\,a_i(z) \;\land\; \exists z.\,w(z) \;\land\; \exists z.\,\lnot w(z),\\
+  \vartheta_2 &= \exists u_1 \dots u_p\, \exists y_1 \dots y_q.\ \textstyle\bigwedge_{i\le p} a_i(u_i) \land \gamma^\ast,
+\end{align*}
+where $\gamma^\ast$ replaces the literals $x_i$, $\lnot x_i$, $y_j$, $\lnot y_j$ by $w(u_i)$,
+$\lnot w(u_i)$, $w(y_j)$, $\lnot w(y_j)$. If the quantified formula is valid and $\Ic \models \vartheta_1$,
+pick $d_i \in a_i$, read off $x_i$ from whether $d_i \in w$, and interpret the $y_j$ by an element
+inside or outside $w$ as a satisfying assignment prescribes. Conversely, for an assignment to the
+$x_i$ take the interpretation with one element $d_i$ in $a_i$ only, inside $w$ iff $x_i$ is true,
+and two further elements in no $a_i$, one inside and one outside $w$. It satisfies $\vartheta_1$,
+hence $\vartheta_2$, with $u_i = d_i$, and the values of the $y_j$ give an assignment satisfying
+$\gamma$.
+\end{proof}
+
+\begin{theorem}\label{thm:conexp}
+Deciding $\vartheta_1 \models_\Hc \vartheta_2$ for type programs is coNEXPTIME-complete. It is
+coNEXPTIME-hard already for the trivial hierarchy, closed formulas, flat $\vartheta_2$, and
+$\vartheta_1$ with a single definition, which is unary and linear.
+\end{theorem}
+\begin{proof}
+\emph{Upper bound.} Let $\Ic,\sigma$ satisfy $\Hc$ and $\vartheta_1$ but not $\vartheta_2$, and let
+$\Ic'$ be the substructure on the values of $\sigma$ and one further element of each inhabited atom.
+Mapping every other element to the chosen element of its atom preserves atoms and fixes $\sigma$,
+so $\Ic',\sigma \models \vartheta_1$ by Lemma~\ref{lem:inv}(a); and $\Ic',\sigma \not\models \vartheta_2$
+by the same lemma for the inclusion map. So there is a counter-model with at most $n + 2^k$
+elements. A nondeterministic machine guesses one and evaluates both programs on it by fixpoint
+iteration. A relation of arity $r$ over $D = n + 2^k$ elements has at most $D^r$ tuples, so
+nested fixpoints are evaluated in time $D^{\mathrm{poly}(s)}$, which is exponential.
+
+\emph{Lower bound.} We reduce from the following NEXPTIME-complete problem~\cite{veb,fuerer}: given
+a set $\Theta$ of tiles, relations $H, V \subseteq \Theta^2$, a tile $\theta_0$ and $\kappa$ in
+unary, is there $f\colon \{0,\dots,2^\kappa-1\}^2 \to \Theta$ with $f(0,0) = \theta_0$,
+$(f(i,j), f(i,j+1)) \in H$ and $(f(i,j), f(i+1,j)) \in V$ wherever defined? (Formulations that
+prescribe a prefix of the first row reduce to this one by building the prefix into the tile
+set.) Use type symbols
+$r_1,\dots,r_\kappa$ and $c_1,\dots,c_\kappa$ for the bits of a row and a column number, and
+$g_\theta$ for $\theta \in \Theta$. An atom is \emph{proper} if exactly one $g_\theta$ holds; it
+then stands for a cell with a tile. The following flat formulas have size polynomial in $\kappa$
+and $|\Theta|$:
+\begin{itemize}
+\item $\mathit{tile}_\theta(x) = g_\theta(x) \land \bigand_{\theta'\ne\theta} \lnot g_{\theta'}(x)$ and
+  $\mathit{proper}(x) = \bigor_\theta \mathit{tile}_\theta(x)$;
+\item $\mathit{eqrow}(x,y) = \bigand_i \mathit{eq}_i(x,y)$ with
+  $\mathit{eq}_i(x,y) = (r_i(x)\land r_i(y)) \lor (\lnot r_i(x)\land\lnot r_i(y))$, and $\mathit{eqcol}$
+  likewise;
+\item $\mathit{succrow}(x,y) = \bigor_i \bigl(\lnot r_i(x) \land r_i(y) \land \bigand_{j<i}(r_j(x)\land\lnot r_j(y)) \land \bigand_{j>i} \mathit{eq}_j(x,y)\bigr)$,
+  which says that the row of $y$ is the row of $x$ plus one, and $\mathit{succcol}$ likewise;
+\item $\mathit{pair}_Q(x,y) = \bigor_{(\theta,\theta')\in Q}(\mathit{tile}_\theta(x)\land\mathit{tile}_{\theta'}(y))$
+  for $Q \subseteq \Theta^2$;
+\item $\mathit{next}(x,y) = (\mathit{eqrow}(x,y) \land \mathit{succcol}(x,y)) \lor (\mathit{succrow}(x,y) \land \bigand_i c_i(x) \land \bigand_i \lnot c_i(y))$,
+  which says that the cell of $y$ follows the cell of $x$ in row-major order.
+\end{itemize}
+Let $\mathit{first}(x)$ and $\mathit{last}(x)$ say that all row and column bits are $0$, respectively
+$1$, and put
+\begin{align*}
+  \vartheta_1 &= [\,\mathit{all}(x) \equiv \mathit{proper}(x) \land (\mathit{last}(x) \lor \exists y.(\mathit{next}(x,y) \land \mathit{all}(y)))\,]\ \exists x.(\mathit{first}(x) \land \mathit{all}(x)),\\
+  \vartheta_2 &= \exists x.\bigl(\mathit{first}(x) \land \textstyle\bigvee_{\theta\ne\theta_0}\mathit{tile}_\theta(x)\bigr)\\
+   &\quad\lor\; \exists x\,\exists y.\bigl(\mathit{eqrow}(x,y)\land\mathit{eqcol}(x,y)\land \mathit{pair}_{\ne}(x,y)\bigr)\\
+   &\quad\lor\; \exists x\,\exists y.\bigl(\mathit{eqrow}(x,y)\land\mathit{succcol}(x,y)\land \mathit{pair}_{\Theta^2\setminus H}(x,y)\bigr)\\
+   &\quad\lor\; \exists x\,\exists y.\bigl(\mathit{succrow}(x,y)\land\mathit{eqcol}(x,y)\land \mathit{pair}_{\Theta^2\setminus V}(x,y)\bigr),
+\end{align*}
+where $\ne$ stands for the set of pairs of distinct tiles.
+$\vartheta_1$ holds iff every cell has an inhabited proper atom, and $\vartheta_2$ holds iff the
+inhabited proper atoms put a wrong tile on the origin, two tiles on one cell, or incompatible
+tiles on neighbouring cells. A tiling $f$ gives an interpretation with one element for each atom
+$(i,j,f(i,j))$, which satisfies $\vartheta_1$ and not $\vartheta_2$. Conversely an interpretation
+satisfying $\vartheta_1$ and not $\vartheta_2$ has exactly one tile on each cell, and these tiles
+form a tiling. So a tiling exists iff $\vartheta_1 \not\models \vartheta_2$.
+\end{proof}
+
+\begin{theorem}\label{thm:empty}
+Deciding whether a type program is unsatisfiable under $\Hc$ is coNP-complete for flat type
+programs and EXPTIME-complete in general, and EXPTIME-hard already for one type symbol and the
+trivial hierarchy. For every fixed hierarchy, containment of type programs is in EXPTIME, and it
+is EXPTIME-complete if the hierarchy has at least two atoms.
+\end{theorem}
+\begin{proof}
+A satisfiable flat type program has a model with at most $|\vartheta|$ elements, and propositional
+satisfiability is the special case $\vartheta = t(x)$. In general, by Lemma~\ref{lem:inv}(a)
+$\vartheta$ is satisfiable under $\Hc$ iff it is satisfied in the interpretation with exactly one
+element per atom, on which it can be evaluated in time $(2^k)^{\mathrm{poly}(s)}$. For hardness,
+recall that deciding whether a Datalog program derives a given fact over a fixed database with two
+distinguishable elements is EXPTIME-complete~\cite{degv}. With one type symbol $u$, the two
+elements are an element of $u$ and an element of $\lnot u$, and the mutually recursive predicates
+of the Datalog program are coded into one definition with additional tag arguments ranging over
+these two elements. The resulting type program, conjoined with
+$\exists x.\,u(x) \land \exists x.\,\lnot u(x)$, is satisfiable iff the fact is derived. Finally,
+for a fixed hierarchy the counter-models in the proof of Theorem~\ref{thm:conexp} have at most
+$n + N$ elements with $N$ constant, so they can be enumerated in exponential time.
+Unsatisfiability is the special case $\vartheta_2 = \bot$, and the hardness proof works for
+every hierarchy with two atoms $\beta, \beta'$: use them in place of $u$ and $\lnot u$ and
+restrict every variable to $\beta \lor \beta'$.
+\end{proof}
+
+\subsection{Reading the bounds}
+
+\begin{itemize}
+\item \textbf{What drives the cost.} Every bound for the algorithm is polynomial in the number of
+  TTCs present, times $2^n$ for the choice of $J$ and $\sigma_J\sigma'_J$ for the discharge sets.
+  The paper's Section~5 addresses the factor $2^n$. The repair adds only the last factor, which is
+  $1$ for TTCs with trivial constraints (Proposition~\ref{prop:family}).
+\item \textbf{The worst case is the canonical form.} $\sat(T)$ lists all prime implicants, and
+  there can be $2^{2^k}-2$ of them for an input of size $O(k)$. For type programs with fixpoints
+  this is in line with the problem: a coNEXPTIME-hard problem has no deterministic algorithm with
+  a singly exponential bound unless $\mathrm{EXPTIME} = \mathrm{NEXPTIME}$.
+\item \textbf{Flat inputs.} For typings and flat type programs the problem is in coNP and
+  $\Pi^p_2$, and the direct test after Theorem~\ref{thm:conp} is singly exponential in $k$, so for
+  a single query on such inputs saturation can be exponentially more expensive than necessary.
+  What it buys is a canonical form that is computed once and compared syntactically thereafter.
+\item \textbf{Fixed hierarchy.} With the type symbols fixed, the algorithm is exponential in the
+  size of the programs, which matches the EXPTIME-hardness of Theorem~\ref{thm:empty}, and linear
+  when the number of variables and the nesting depth of definitions are bounded.
+\end{itemize}
+
+% =====================================================================
+\section{Scope and checks}\label{sec:scope}
+
+\paragraph{Relative to the hierarchy.}
+As in Sections~3--5 of the paper, containment here is relative to $\Hc$ and not to the schema
+$\Sc$. With the exact-fit schema~(2) of the paper, $\Sc$ entails facts about type symbols that are
+not captured (\S5 of the review). If (2) is relaxed to an implication, $\Sc$ imposes nothing on the
+type symbols, and the results above combine with Theorems~1 and~2 of the paper as intended.
+
+\paragraph{Mechanical checks.}
+The definitions and algorithms of Sections~\ref{sec:ttc} and~\ref{sec:cons} were implemented in
+Python, with type propositions as sets of atoms and the exact semantics computed by enumerating
+abstract models.
+\begin{itemize}
+\item \fn{Saturate} returned exactly the set of prime implicants, computed by brute force, for
+  9,855 typings: every typing built from at most four unary or three binary TTCs over a two-atom
+  algebra, every typing of at most two unary TTCs over a three-atom algebra, and samples up to
+  arity~3 and four atoms. The round bound of Theorem~\ref{thm:sat} held in every case.
+\item Lemma~\ref{lem:cover} was confirmed on about 108,000 instances and Lemma~\ref{lem:prune} on
+  random instances; the pruned family covered every useful member of the full family in 33,206
+  cases.
+\item Proposition~\ref{prop:lower} was confirmed for $k \le 3$ in (a) with $m = 1$, for $k = 1$,
+  $m = 2$, and for $m \le 3$ in (b) and (c). The examples of Section~\ref{sec:ex} are outputs of
+  the implementation.
+\item The reductions in Theorems~\ref{thm:pi2} and~\ref{thm:conexp} were compared with brute-force
+  solvers on 400 random quantified formulas and on 120 random tiling instances of the
+  $2\times 2$ square; the successor formula was checked for up to four bits.
+\end{itemize}
+These checks support the proofs but do not replace them, and the complexity classifications in
+particular rest on the proofs alone.
+
+\begin{thebibliography}{9}\small
+\bibitem{chandra} A.~K. Chandra and G.~Markowsky. On the number of prime implicants.
+  \emph{Discrete Mathematics} 24:7--11, 1978.
+\bibitem{degv} E.~Dantsin, T.~Eiter, G.~Gottlob and A.~Voronkov. Complexity and expressive power of
+  logic programming. \emph{ACM Computing Surveys} 33(3):374--425, 2001.
+\bibitem{veb} P.~van Emde Boas. The convenience of tilings. In \emph{Complexity, Logic, and Recursion
+  Theory}, Lecture Notes in Pure and Applied Mathematics 187, pages 331--363. Marcel Dekker, 1997.
+\bibitem{fuerer} M.~F\"urer. The computational complexity of the unconstrained limited domino problem
+  (with implications for logical decision problems). In \emph{Logic and Machines: Decision Problems
+  and Complexity}, LNCS 171, pages 312--319. Springer, 1984.
+\bibitem{sloan} R.~H. Sloan, B.~Sz\"or\'enyi and G.~Tur\'an. On $k$-term DNF with the largest number of
+  prime implicants. \emph{SIAM Journal on Discrete Mathematics}, 2008.
+\bibitem{sperner} E.~Sperner. Ein Satz \"uber Untermengen einer endlichen Menge.
+  \emph{Mathematische Zeitschrift} 27:544--548, 1928.
+\bibitem{stockmeyer} L.~J. Stockmeyer. The polynomial-time hierarchy.
+  \emph{Theoretical Computer Science} 3(1):1--22, 1976.
+\end{thebibliography}
+
+\end{document}
