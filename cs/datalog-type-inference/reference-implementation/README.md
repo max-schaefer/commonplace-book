@@ -98,7 +98,8 @@ The statement numbers in this table are those of the second addendum.
 | `addendum2_flat_programs.py` | Theorem 4, Lemmas 1, 2, 10 | For 4,500 random flat programs, 2,375 of them with negation and 2,160 with emptiness atoms, the computed typing has exactly the abstract models in which the program is true, and truth depends only on the abstract model. Lemma 2 holds on 2,800 random formulas. | 35 s |
 | `addendum2_programs_with_definitions.py` | Theorem 4 | The same for 1,570 random programs with a definition of arity 1 or 2, 750 of them recursive. | 20 s |
 | `addendum2_theorem_5_counter_models.py` | Theorem 5 | The counter-model constructions in parts (a), (b) and (d) of the proof, replayed on 9,328 models of typings, 564 counter-models of flat programs and 2,000 closed flat programs, no failure. | 1 s |
-| `addendum2_examples.py` | Examples 1–7 | The typings, consensus TTCs and saturations stated in Sections 5 and 6. Enumerating abstract models confirms what the examples assert. | < 1 s |
+| `addendum2_hierarchy_as_hypothesis.py` | Section 8: Lemmas 12, 13, Theorem 6, Proposition 3 | On 2,420 random pairs of typings, saturating modulo the hierarchy, saturating in the free algebra with the bound pushed in, and cutting down the saturation computed without the hierarchy give the same typing and the same containment decisions; the first two take the same rounds and build the same consensus TTCs. The operations of Section 2 agree in both algebras on 1,200 instances each. Theorem 6 holds for 1,260 random programs, 260 of them with a definition, and for 700 programs under two hierarchies. The meet of two saturated typings is saturated for 2,300 pairs of one arity and 1,548 pairs with a nullary typing. Proposition 3(a)–(c) holds for 4,018 typings. The program "x and y lie in different atoms" has 14 TTCs modulo a hierarchy with four atoms and 254 without it. | 15 s |
+| `addendum2_examples.py` | Examples 1–8 | The typings, consensus TTCs and saturations stated in Sections 5, 6 and 8. Enumerating abstract models confirms what the examples assert. | < 1 s |
 
 The random tests are seeded, so repeated runs print the same numbers. Python
 3.11, 3.12 and 3.13 printed identical results for every script, except that
@@ -106,5 +107,5 @@ The random tests are seeded, so repeated runs print the same numbers. Python
 
 These checks support the proofs in the two addenda and do not replace them. In
 the addendum, the upper bounds of Section 6 and the EXPTIME-hardness argument
-of Theorem 10 have no mechanical check. In the second addendum, Propositions 1
-and 2 and the complexity classes of Theorem 5 have none.
+of Theorem 10 have no mechanical check. In the second addendum, Propositions 1,
+2 and 3(d) and the complexity classes of Theorem 5 have none.

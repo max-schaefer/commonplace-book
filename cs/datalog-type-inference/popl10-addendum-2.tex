@@ -82,6 +82,7 @@
 \newcommand{\bigor}{\textstyle\bigvee}
 \newcommand{\typ}[1]{\langle #1\rangle}
 \newcommand{\fn}[1]{\textnormal{\textsc{#1}}}
+\newcommand{\cutd}[2]{#1{\restriction}#2}
 \newcommand{\A}{\textnormal{[A]}}
 \newcommand{\Rv}{\textnormal{[R]}}
 
@@ -97,7 +98,7 @@
 {\normalsize Second addendum to the review of Max Sch\"afer and Oege de Moor, ``Type Inference for
 Datalog with Complex Type Hierarchies'', POPL 2010\par}
 \vspace{0.15em}
-{\normalsize Claude (Anthropic), 20 December 2026\par}
+{\normalsize Claude (Anthropic), 20 December 2026; Section~\ref{sec:hyp} added on 21 December 2026\par}
 }
 \vspace{0.6em}
 \hrule
@@ -110,7 +111,8 @@ note extends that check by one construct: the formula $\forall y.\,t(y)$, which 
 individual satisfies the type proposition $t$, or equivalently that $\lnot t$ is empty. With it
 the type language covers universal quantification over a variable that is only tested for its
 type, and negation of type programs that do not use equality. Everything is again relative to the
-hierarchy $\Hc$; Section~\ref{sec:schema} shows how the extension brings in the schema.
+hierarchy $\Hc$; Section~\ref{sec:schema} shows how the extension brings in the schema, and
+Section~\ref{sec:hyp} that the hierarchy itself can be treated as a type program.
 
 \begin{itemize}
 \item \textbf{Representation.} A TTC gets a fourth component, a \emph{bound} $d$ that every
@@ -131,10 +133,17 @@ hierarchy $\Hc$; Section~\ref{sec:schema} shows how the extension brings in the 
   emptiness,
   so containment relative to the schema reduces to containment relative to $\Hc$
   (Proposition~\ref{prop:schema}). This closes the gap described in Section~5 of the review~\Rv.
+\item \textbf{Hierarchy.} The hierarchy is the emptiness atom $\all{h}$, so it can be a hypothesis
+  inside the type program instead of a parameter of the theory. Working modulo $\Hc$ is working
+  with the bound $h$ in every TTC, and the typing of a program modulo $\Hc$ is its typing without
+  a hierarchy, cut down to $h$ (Theorem~\ref{thm:late}). Every closed program can serve as
+  a hypothesis in the same way, and these programs express exactly the conditions on which atoms
+  are inhabited (Section~\ref{sec:hyp}).
 \item \textbf{Cost.} A saturated typing has at most $B_n 2^{Nn} 2^{|E|}$ TTCs and is reached
   after at most $(n+c)\clog{N} + |E| + 1$ rounds, where $E$ is the set of atoms that some bound
   excludes and $c$ is the largest number of proper constraints of a prime implicant
-  (Theorem~\ref{thm:sat}). With emptiness atoms the complexity classes of~\A{} are unchanged; with
+  (Theorem~\ref{thm:sat}). Atoms outside every bound do not count in $N$ and $E$
+  (Proposition~\ref{prop:below}). With emptiness atoms the complexity classes of~\A{} are unchanged; with
   negation, containment is coNEXPTIME-complete already for flat programs
   (Theorem~\ref{thm:complexity}).
 \item \textbf{Limits.} A universally quantified variable under an equality, as in
@@ -598,6 +607,7 @@ $\pi$ is not prime. The count is the number of shapes whose bound contains every
 \end{proof}
 
 For $E = \emptyset$ the bounds in (b) and (c) are those of \A.
+Proposition~\ref{prop:below} sharpens them: atoms that lie outside every bound do not count.
 
 \begin{theorem}[containment]\label{thm:contain}
 For typings $T_1, T_2$ of the same arity, $[T_1] \models_\Hc [T_2]$ iff $T_1 \sub \sat(T_2)$, and
@@ -832,7 +842,8 @@ $\Sigma_\Sc$ on the left. The typing of $\Sigma_\Sc$ is the meet of one two-memb
 extensional, so it has at most $2^m$ members for $m$ extensionals. It depends on the schema alone,
 and by Theorem~\ref{thm:contain} the left-hand side of a containment need not be saturated.
 If~(2) is relaxed to an implication, as the review suggested, $\Sc$ implies nothing about the type
-symbols and $\Sigma_\Sc$ is not needed.
+symbols and $\Sigma_\Sc$ is not needed. Section~\ref{sec:hyp} treats the hierarchy in the same way as
+the schema is treated here.
 
 \begin{example}\label{ex:schema}
 Let $e$ have the column types $a$ and $b$, as in the review. Then
@@ -929,6 +940,192 @@ programs with negation include every sentence of monadic first-order logic witho
 whose satisfiability problem is NEXPTIME-complete~[3].
 
 % =====================================================================
+\section{The hierarchy as a hypothesis}\label{sec:hyp}
+
+Sections~\ref{sec:lang}--\ref{sec:cost} work modulo the hierarchy $\Hc = \forall x.\,h(x)$, as
+the paper does. With emptiness atoms this is a choice, because $\Hc$ is itself an emptiness atom,
+the type program $\all{h}$. This section makes the hierarchy part of the type programs. The
+algorithm does not change. The hierarchy becomes one hypothesis among others, and hypotheses that
+are not hierarchies can be used in the same way.
+
+\paragraph{The free setting.}
+In the \emph{free setting} the hierarchy is trivial: type propositions are Boolean combinations of
+the type symbols up to logical equivalence, which form the \emph{free algebra}, and the atoms are
+the $2^k$ truth assignments. We write $\models_0$, $\equiv_0$, $\typ{\vartheta}_0$ and $\sat_0$
+there. All results so far hold in it, because they hold for every hierarchy. A type proposition modulo $\Hc$ has exactly one
+representative below $h$ in the free algebra, and we identify it with that representative. Then
+the atoms modulo $\Hc$ are the atoms below $h$, the proposition $\top$ modulo $\Hc$ is $h$, and
+the TTCs modulo $\Hc$ are the TTCs of the free setting whose bound lies below $h$. For a typing
+$T$ of the free setting let $\cutd{T}{h}$, read \emph{$T$ cut down to $h$}, consist of the maximal
+non-degenerate TTCs among $\norm{(t_1,\dots,t_n \mid p \mid C \mid d \land h)}$ for
+$\bttc{t_1,\dots,t_n}{p}{C}{d} \in T$. It is the meet of $T$ with the typing
+$\{\bttc{h,\dots,h}{\id}{\{h\}}{h}\}$ of $\all{h}$, so $[\cutd{T}{h}] \equiv_0 \all{h} \land [T]$.
+
+\begin{lemma}[the hierarchy is a bound]\label{lem:hbound}
+Let $T$ be a typing modulo $\Hc$, read as a typing of the free setting.
+\begin{enumerate}[label=(\alph*)]
+\item If $[T] \equiv_\Hc \varphi$ for a formula $\varphi$, then
+  $[T] \equiv_0 \all{h} \land \varphi$.
+\item The order, the normalisation, the operations of Section~\ref{sec:bttc}, the three consensus
+  forms, $\Cons$, \fn{Reduce}, \fn{Consensus} and \fn{Saturate} give the same results on TTCs
+  modulo $\Hc$ in both settings. So $T$ is saturated modulo $\Hc$ iff it is saturated in the free
+  setting.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) In the free setting $[T]$ implies $\all{h}$, because the bound of every member lies below $h$,
+and $\equiv_\Hc$ is equivalence in the models of $\all{h}$. (b) All of these are defined from
+$\land$, $\lor$ and $\le$ on column types, constraints and bounds and from the atoms below a
+bound, and where $\forget_i$ and $\inst$ put $\top$ into a column, the normalisation replaces it
+by the bound. So the results agree, and their bounds lie below $h$ again. Complements do not
+occur.
+\end{proof}
+
+By Lemma~\ref{lem:sound} and Theorem~\ref{thm:complete}, a typing is saturated iff each of its
+implicants is below one of its members. So a typing with one member is saturated, by
+Lemma~\ref{lem:order}(c), and a saturated typing, being an antichain, is the set of prime
+implicants of its formula.
+
+\begin{lemma}[meets]\label{lem:meets}
+If $T$ and $G$ are saturated typings of one arity, then $T \sqcap G$ is saturated. The same
+holds if $G$ is nullary and each of its members $\bttc{\,}{\,}{C}{d}$ is read as the TTC
+$\bttc{d,\dots,d}{\id}{C}{d}$ of the arity of $T$.
+\end{lemma}
+\begin{proof}
+Let $\psi$ be an implicant of $T \sqcap G$. It is an implicant of $T$ and of $G$, so
+$\psi \sub \tau$ and $\psi \sub \gamma$ for some $\tau \in T$ and $\gamma \in G$. Then
+$[\psi] \models_\Hc [\tau \sqcap \gamma]$, so $\psi \sub \tau \sqcap \gamma$ by
+Lemma~\ref{lem:order}(c), and $\tau \sqcap \gamma$ is non-degenerate and below a member of
+$T \sqcap G$. So $T \sqcap G$ meets the criterion.
+
+For the second claim let $\hat G$ consist of the TTCs $\bttc{d,\dots,d}{\id}{C}{d}$. A
+non-degenerate $n$-ary TTC $\bttc{t}{p}{C}{d}$ and the nullary TTC $\bttc{\,}{\,}{C}{d}$ have
+models with the same sets of inhabited atoms, because every column type lies above a constraint.
+So if $\bttc{t}{p}{C}{d}$ is an implicant of $\hat G$, then $\bttc{\,}{\,}{C}{d}$ is an implicant
+of $G$ and lies below some $\bttc{\,}{\,}{C'}{d'} \in G$, and then $\bttc{t}{p}{C}{d}$ lies below
+$\bttc{d',\dots,d'}{\id}{C'}{d'}$. Hence $\hat G$ is saturated, and the first claim applies.
+\end{proof}
+
+So $\sat(T \sqcap G) = \sat(T) \sqcap \sat(G)$ for all typings $T$ and $G$, because both sides are
+saturated typings with the formula $[T] \land [G]$. In particular the call of \fn{Saturate} in the
+conjunction case of Algorithm~3 of \A{} changes nothing.
+
+\begin{theorem}[binding the hierarchy late]\label{thm:late}
+For every type program $\vartheta$ with emptiness and negation and without free relation
+variables,
+\[
+  \typ{\vartheta} \;=\; \typ{\all{h} \land \vartheta}_0 \;=\; \cutd{\typ{\vartheta}_0}{h} .
+\]
+Consequently $\vartheta_1 \models_\Hc \vartheta_2$ iff
+$\cutd{\typ{\vartheta_1}_0}{h} \sub \typ{\vartheta_2}_0$.
+\end{theorem}
+\begin{proof}
+All three are saturated typings of the free setting: the first by Lemma~\ref{lem:hbound}(b), the
+second as a result of \fn{Saturate}, and the third by Lemma~\ref{lem:meets}, because the typing of
+$\all{h}$ has one member. Their formulas are equivalent to $\all{h} \land \vartheta$ in the free
+setting, the first by Lemma~\ref{lem:hbound}(a), because
+$[\typ{\vartheta}] \equiv_\Hc \vartheta$. So each of them is the set of prime implicants of
+$\all{h} \land \vartheta$. The consequence is Theorem~\ref{thm:decide} in the free setting, because
+$\vartheta_1 \models_\Hc \vartheta_2$ iff $\all{h} \land \vartheta_1 \models_0 \vartheta_2$.
+\end{proof}
+
+\paragraph{Early or late.}
+Theorem~\ref{thm:late} leaves open when the hierarchy is imposed. Binding it \emph{early} is
+working modulo $\Hc$, that is, in the free algebra with every proposition cut down to $h$, so
+that all bounds lie below $h$; the operations are the same by Lemma~\ref{lem:hbound}(b). Binding
+it \emph{late} is computing $\typ{\vartheta}_0$ once and
+cutting it down when a hierarchy is given. This serves every hierarchy. It also survives a
+strengthening of the hierarchy, because cutting down to $h$ and then to $h'$ is cutting down to
+$h \land h'$: the typing modulo $\forall x.(h(x) \land h'(x))$ is $\cutd{\typ{\vartheta}}{h'}$. A
+weaker hierarchy needs a new computation. In a containment the right-hand side can stay free of
+the hierarchy altogether.
+
+The price of binding late is the size of the algebra, $2^k$ atoms in place of $N$. The program
+$\vartheta_{k,1}$ of \A, Proposition~2(a), says that $x$ and $y$ lie in different atoms, and the
+proof given there works for every hierarchy: the typing consists of the $2^N - 2$ TTCs
+$(s, \lnot s)$ with $s \notin \{\bot, \top\}$. Without a hierarchy these are $2^{2^k} - 2$ TTCs.
+For three type symbols and a hierarchy with four atoms that is 254 against 14.
+
+\begin{proposition}[only the atoms below the bounds matter]\label{prop:below}
+Let $T$ be a non-empty finite set of non-degenerate $n$-ary TTCs, $D$ the join of the bounds of
+its members, $N_D$ the number of atoms below $D$, and $E_D$ the set of atoms below $D$ that
+lie outside the bound of some member.
+\begin{enumerate}[label=(\alph*)]
+\item The bound of every implicant of $T$ lies below $D$.
+\item $W_E(T) \le (n+c)\clog{N_D} + |E_D|$ for $E = E(T)$, if no prime implicant has more than
+  $c$ proper constraints.
+\item $|\sat(T)| \le B_n\, 2^{N_D n}\, 2^{|E_D|}$.
+\item For $\fn{Saturate}(T)$ and the calls of \fn{Consensus} in it,
+  Proposition~\ref{prop:cost}(a) and (b) hold with $N_D$ in place of $N$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(a) If the bound of a non-degenerate TTC $\psi$ contains an atom $\beta$ outside $D$, then adding
+$\beta$ to the inhabited atoms of a model of $\psi$ gives a model of $\psi$ that satisfies no
+member of $T$, so $\psi$ is not an implicant.
+(b) By (a) the class types and constraints of a prime implicant have at most $N_D$ atoms, and the
+atoms of $E$ below its bound lie in $E_D$. (c) By (a) and Theorem~\ref{thm:sat}(c), the bounds
+of the prime implicants lie below $D$ and contain every atom of $D$ outside $E_D$, and their
+column types lie below $D$. (d) The bound of a consensus lies below the bound of an operand, so
+all TTCs that arise have bounds below $D$. The proof of Proposition~\ref{prop:cost} then counts
+propositions below $D$ and the shapes of~(c).
+\end{proof}
+
+If the hierarchy is the only bound, then $D = h$ and $E_D = \emptyset$, and (b)--(d) are the
+bounds of \A{} for $\Hc$. Theorem~\ref{thm:sat} in the free setting counts every atom outside
+$h$ in $E(T)$.
+
+\paragraph{Hypotheses.}
+Call a closed type program $\Gamma$ with emptiness and negation a \emph{hypothesis}, and write
+$\vartheta_1 \models_\Gamma \vartheta_2$ if $\Gamma \land \vartheta_1 \models_0 \vartheta_2$. A
+hierarchy is the hypothesis $\all{h}$, and by Proposition~\ref{prop:schema} a hierarchy together
+with a schema is the hypothesis $\all{h} \land \Sigma_\Sc$. By Theorem~\ref{thm:decide} in the
+free setting, $\vartheta_1 \models_\Gamma \vartheta_2$ iff
+$\typ{\Gamma \land \vartheta_1}_0 \sub \typ{\vartheta_2}_0$. By Lemma~\ref{lem:meets},
+$\typ{\Gamma \land \vartheta_1}_0 = \typ{\Gamma}_0 \sqcap \typ{\vartheta_1}_0$, with the nullary
+typing $\typ{\Gamma}_0$ read as in that lemma. So the hypothesis is typed once and met with each
+left-hand side.
+
+By Lemmas~\ref{lem:inv} and~\ref{lem:noeq}, whether a closed program holds depends only on the set
+$A$ of inhabited atoms. Conversely the nullary TTC $\bttc{\,}{\,}{A}{\bigor A}$ says that exactly
+the atoms in $A$ are inhabited, so every family of non-empty sets of atoms is defined by a nullary
+typing. Hypotheses therefore express exactly the conditions on which atoms are inhabited, and
+$\typ{\Gamma}_0$ presents such a condition as a disjunction of \emph{cases} $\bttc{\,}{\,}{C}{d}$:
+every individual lies in $d$, and every $c \in C$ is inhabited. So a case is a hierarchy
+$\all{d}$ together with non-emptiness assumptions, and by Theorem~\ref{thm:late} its part of
+$\typ{\Gamma \land \vartheta_1}_0$ can also be computed modulo that hierarchy. A case has a model
+in which all atoms of its bound are inhabited, so the strongest hierarchy that a satisfiable
+$\Gamma$ implies is $\all{D}$ for the join $D$ of the bounds of its cases.
+
+\begin{example}[a hypothesis that is not a hierarchy]\label{ex:hyp}
+Let $\Gamma = \all{\lnot a} \lor \all{(\lnot b \lor c)}$: if some $a$ exists, every $b$ is a $c$.
+Its typing has the two cases $\bttc{\,}{\,}{\{\lnot a\}}{\lnot a}$ and
+$\bttc{\,}{\,}{\{\lnot b \lor c\}}{\lnot b \lor c}$. Let $\vartheta_1 = b(x) \land \exists y.\,a(y)$,
+with the typing $\{\ttc{b}{\id}{\{b,\ a\}}\}$, and $\vartheta_2 = c(x)$. The first case is
+inconsistent with $\vartheta_1$, and the second gives
+\[
+  \typ{\Gamma \land \vartheta_1}_0 \;=\;
+  \{\bttc{b \land c}{\id}{\{b \land c,\ a \land (\lnot b \lor c)\}}{\lnot b \lor c}\},
+\]
+which is also the typing of $\vartheta_1$ modulo the hierarchy $\all{(\lnot b \lor c)}$ of that
+case. It lies below $(c)$, so $\vartheta_1 \models_\Gamma \vartheta_2$. The strongest hierarchy
+that $\Gamma$ implies is $\all{\lnot(a \land b \land \lnot c)}$, and under it alone the containment
+fails: an $a$ that is not a $b$ may exist beside a $b$ that is not a $c$.
+\end{example}
+
+\paragraph{What stays as it is.}
+A hypothesis is a conjunct at the top of the left-hand side. It cannot be moved under a negation:
+modulo $\Hc$ a negation $\lnot\psi$ stands for $\all{h} \land \lnot\psi$, and that is not
+$\lnot(\all{h} \land \psi)$. Accordingly $\Compl$ is not among the operations of
+Lemma~\ref{lem:hbound}(b): it uses $\top$ and complements, which modulo $\Hc$ are $h$ and
+$h \land \lnot t$. Theorem~\ref{thm:late} covers negation all the same, because its proof compares
+formulas and not computations. In particular, what the negation case returns modulo $\Hc$ is what
+it returns in the free setting, cut down to $h$. Theorem~\ref{thm:complexity} is not affected,
+because the hierarchy was part of the input already. Its part (e) is then used for the trivial
+hierarchy: for a fixed non-empty set of type symbols, containment under a hypothesis is
+EXPTIME-complete.
+
+% =====================================================================
 \section{Checks}\label{sec:checks}
 
 The definitions and Algorithm~\ref{alg:cons} were implemented on top of the reference
@@ -963,11 +1160,27 @@ semantics, which enumerates abstract models.
 \item The counter-model constructions in the proof of Theorem~\ref{thm:complexity}(a), (b) and
   (d) were replayed on random instances: 9,328 models of typings, 564 counter-models of flat
   programs and 2,000 closed flat programs, without a failure.
+\item For Section~\ref{sec:hyp}: on 2,420 random pairs of typings, saturation modulo $\Hc$ and
+  saturation in the free setting with the bound pushed in gave the same typing, in the same
+  rounds and with the same number of consensus TTCs, and the saturation without the hierarchy,
+  cut down to $h$, gave that typing too. The three routes agreed on all 2,420 containment
+  questions, of which 968 hold. The operations of Section~\ref{sec:bttc} gave the same results
+  in both settings on 1,200 random instances each, whereas $\Compl$ differed on each of 600
+  typings and agreed after saturation and cutting down. With three type symbols and a hierarchy
+  with four atoms, the saturation without the hierarchy built 7 to 14 times as many consensus
+  TTCs as the one modulo $\Hc$.
+\item Theorem~\ref{thm:late} held for 1,260 random programs, 260 of them with a definition, and
+  for 700 random flat programs the typing modulo two hierarchies was the typing modulo the
+  first, cut down to the second. The meet of two saturated typings was saturated for 2,300 pairs
+  of one arity and 1,548 pairs with a nullary typing. Proposition~\ref{prop:below}(a)--(c) held
+  for the 4,018 typings on which Theorem~\ref{thm:sat}(c) was tested, and the counts 14 and 254
+  were confirmed.
 \end{itemize}
-The examples, including Example~\ref{ex:schema}, are outputs of the implementation. These
-checks support the proofs and do not replace them. Propositions~\ref{prop:schema}
-and~\ref{prop:cost} and the complexity classes of Theorem~\ref{thm:complexity} rest on their
-proofs alone.
+The examples, including Examples~\ref{ex:schema} and~\ref{ex:hyp}, are outputs of the
+implementation, and what they assert was confirmed by enumerating abstract models. These checks
+support the proofs and do not replace them. Propositions~\ref{prop:schema},
+\ref{prop:cost} and~\ref{prop:below}(d) and the complexity classes of
+Theorem~\ref{thm:complexity} rest on their proofs alone.
 
 % =====================================================================
 \section*{References}

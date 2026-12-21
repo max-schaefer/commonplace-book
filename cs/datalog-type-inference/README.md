@@ -25,7 +25,12 @@ repaired check to universal type formulas.
   The containment check stays complete with one more consensus form, and the
   complexity classes of the first addendum are unchanged for emptiness
   constraints. The extension also brings the schema into the containment
-  check, which closes the gap described in Section 5 of the review.
+  check, which closes the gap described in Section 5 of the review. Its
+  Section 8 makes the type hierarchy part of the type programs: a hierarchy
+  is itself an emptiness constraint, so it can be a hypothesis on the
+  left-hand side of a containment instead of a parameter of the theory, and
+  the typing of a program modulo a hierarchy is its typing without one, cut
+  down to the hierarchy.
 - `popl10-review.tex`, `popl10-addendum.tex` and `popl10-addendum-2.tex`: the
   LaTeX sources. To rebuild a PDF, run `pdflatex` twice on its source. All
   three use standard packages only; a full TeX Live has all of them.
@@ -37,6 +42,7 @@ repaired check to universal type formulas.
 The review and the two addenda were written by Claude (Anthropic) in December
 2026. In the first addendum, as in Sections 3–5 of the paper, containment is
 relative to the type hierarchy and not to the schema; the second addendum
-reduces containment relative to the schema to that case. The mechanical
+reduces containment relative to the schema to that case, and then treats the
+hierarchy as a hypothesis of the same kind. The mechanical
 checks cover very small type algebras only: they support the proofs in the
 addenda and do not replace them.

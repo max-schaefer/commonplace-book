@@ -1,4 +1,4 @@
-"""Examples 1 to 7 of the second addendum, in the order and numbering of the document.
+"""Examples 1 to 8 of the second addendum, in the order and numbering of the document.
 
 Prints the typings, consensus TTCs and saturations that the examples state, and then confirms
 what they assert by enumerating abstract models: saturation keeps the models, the containments
@@ -11,6 +11,7 @@ import bounded, ttc
 from bounded import *
 from bounded_typing_ops import *
 from pretty import namer
+from addendum2_hierarchy_as_hypothesis import Setting
 
 def names(T, nm): return sorted(bshow(t, nm) for t in T)
 
@@ -117,6 +118,25 @@ neg = bsaturate(bcompl(identity_part(S2), 1))[0]
 th = btmeet(th1, neg)
 print("  typing of ~ex y.b(y):", names(neg, nm), "| of a(x) & ~ex y.b(y):", names(th, nm), "| with Sigma_S conjoined:", names(btmeet(th, sigma(1)), nm))
 
+# ---- Example 8: a hypothesis that is not a hierarchy
+P = Setting(['a', 'b', 'c'], lambda v: not v['b'] or v['c'])       # the hierarchy 'every b is a c' of the second case
+ttc.W = P.free; W = ttc.W; a, b, c = (W.sym[k] for k in 'abc'); nm = namer()
+def gamma(n): return bsaturate(btjoin(ball(n, W.neg(a)), ball(n, W.neg(b) | c)))[0]   # (all ~a) | (all (~b | c))
+G0 = gamma(0); D = 0
+for g in G0: D |= g[3]
+th1 = bsaturate(breduce({bmk([b], C=[a])}))[0]; S2 = bsaturate(blit(1, 0, c))[0]      # b(x) & ex y.a(y), and c(x)
+lhs = btmeet(gamma(1), th1)
+ttc.W = P.mod; WH = ttc.W
+mod = bsaturate(breduce({bmk([WH.sym['b']], C=[WH.sym['a']])}))[0]                    # theta1 modulo that hierarchy
+ttc.W = P.free
+print("Example 8")
+print("  typing of Gamma (nullary):", names(G0, nm), "| saturated:", bsaturate(G0)[0] == G0,
+      "| the join of the bounds of its cases is ~(a & b & ~c):", D == W.neg(a & b & W.neg(c)))
+print("  typing of theta1:", names(th1, nm), "| typing of Gamma & theta1:", names(lhs, nm), "| saturated:", bsaturate(lhs)[0] == lhs,
+      "| equals the typing of theta1 modulo the hierarchy of the second case:", P.as_free(mod) == lhs)
+print("  theta1 |= theta2 under Gamma:", btleq(lhs, S2), "| with no hypothesis:", btleq(th1, S2),
+      "| under the hierarchy (all D) alone:", btleq(btmeet(ball(1, D), th1), S2))
+
 # ---- exact-semantics confirmation of what the examples assert (enumeration of abstract models)
 print("Exact semantics")
 ttc.W = World(['a']); W = ttc.W; a = W.sym['a']
@@ -149,3 +169,17 @@ ax = models_of(blit(1, 0, a), M); exb = models_of({bmk([W.top], C=[b])}, M)
 print("  Example 7: the typing of Sigma_S has the right models:", models_of(sigma(1), M) == sig,
       "| a(x) |= ex y.b(y) under H:", ax & ~exb == 0, "| under H and Sigma_S:", ax & sig & ~exb == 0,
       "| a(x) & ~ex y.b(y) satisfiable under H:", ax & ~exb != 0, "| with Sigma_S:", ax & ~exb & sig != 0)
+ttc.W = World(['a', 'b', 'c']); W = ttc.W; a, b, c = (W.sym[k] for k in 'abc'); M = all_models(1)
+# Example 8: Gamma holds iff no a is inhabited or every inhabited atom lies in ~b | c
+hyp = m1 = m2 = hier = 0; D = W.neg(a & b & W.neg(c))
+for k, (alpha, e, A) in enumerate(M):
+    if A & a == 0 or A & ~(W.neg(b) | c) == 0: hyp |= 1 << k
+    if (b >> alpha[0]) & 1 and A & a: m1 |= 1 << k               # b(x) & ex y.a(y)
+    if (c >> alpha[0]) & 1: m2 |= 1 << k                         # c(x)
+    if A & ~D == 0: hier |= 1 << k                               # the hierarchy all D
+G1 = bsaturate(btjoin(ball(1, W.neg(a)), ball(1, W.neg(b) | c)))[0]
+lhs = btmeet(G1, bsaturate(breduce({bmk([b], C=[a])}))[0])
+print("  Example 8: the typing of Gamma has the right models:", models_of(G1, M) == hyp,
+      "| so has the typing of Gamma & theta1:", models_of(lhs, M) == hyp & m1,
+      "| theta1 |= theta2 under Gamma:", hyp & m1 & ~m2 == 0, "| with no hypothesis:", m1 & ~m2 == 0,
+      "| under the hierarchy (all D) alone:", hier & m1 & ~m2 == 0, "| models:", len(M))
