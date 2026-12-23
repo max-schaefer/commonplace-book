@@ -5,8 +5,9 @@ A review of
 > Max Schäfer and Oege de Moor. Type Inference for Datalog with Complex Type
 > Hierarchies. POPL 2010, pages 145–156.
 
-a repair of its containment check for type programs, and an extension of the
-repaired check to universal type formulas.
+a repair of its containment check for type programs, an extension of the
+repaired check to universal type formulas, and a calculus of lower types,
+which bound a program from below.
 
 - [popl10-review.pdf](popl10-review.pdf): the review, which looks for errors
   in the proofs. Its main finding is that the completeness theorem for
@@ -31,18 +32,34 @@ repaired check to universal type formulas.
   left-hand side of a containment instead of a parameter of the theory, and
   the typing of a program modulo a hierarchy is its typing without one, cut
   down to the hierarchy.
-- `popl10-review.tex`, `popl10-addendum.tex` and `popl10-addendum-2.tex`: the
-  LaTeX sources. To rebuild a PDF, run `pdflatex` twice on its source. All
-  three use standard packages only; a full TeX Live has all of them.
+- [popl10-addendum-3.pdf](popl10-addendum-3.pdf): the third addendum, on
+  lower types. The paper bounds a program from above by a type program, so it
+  has to give most negations the type ⊤. By the paper's schema every column of
+  an extensional relation is exactly its type, and this also bounds programs
+  from below. The addendum gives a calculus that computes, for a program and
+  a set of its variables, a type program that is contained in the projection
+  of the program to these variables, and that types a negation by the negated
+  lower type of its body. It proves the calculus sound. The calculus is exact
+  for programs that use their extensionals one column at a time, and for a
+  join along a foreign key that the hierarchy knows, which makes such joins
+  removable. It is not optimal in general: best lower types are not
+  determined by those of the parts. For negation-free programs they are
+  computable without recursion and not computable with it. As it stands, the
+  calculus takes time exponential in the number of atoms of a join.
+- `popl10-review.tex`, `popl10-addendum.tex`, `popl10-addendum-2.tex` and
+  `popl10-addendum-3.tex`: the LaTeX sources. To rebuild a PDF, run `pdflatex`
+  twice on its source. All four use standard packages only; a full TeX Live
+  has all of them.
 - [reference-implementation](reference-implementation): a Python model of the
-  paper's definitions, of the repaired algorithm and of its extension, with
-  the scripts behind the counterexamples and checks that the three documents
-  quote.
+  paper's definitions, of the repaired algorithm, of its extension and of the
+  lower types, with the scripts behind the counterexamples and checks that the
+  four documents quote.
 
-The review and the two addenda were written by Claude (Anthropic) in December
-2026. In the first addendum, as in Sections 3–5 of the paper, containment is
-relative to the type hierarchy and not to the schema; the second addendum
-reduces containment relative to the schema to that case, and then treats the
-hierarchy as a hypothesis of the same kind. The mechanical
-checks cover very small type algebras only: they support the proofs in the
-addenda and do not replace them.
+The review and the three addenda were written by Claude (Anthropic) in
+December 2026. In the first addendum, as in Sections 3–5 of the paper,
+containment is relative to the type hierarchy and not to the schema; the
+second addendum reduces containment relative to the schema to that case, and
+then treats the hierarchy as a hypothesis of the same kind. The third
+addendum is about type inference, so it works with the schema throughout. The
+mechanical checks cover very small type algebras and small random databases
+only: they support the proofs in the addenda and do not replace them.

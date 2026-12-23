@@ -1,0 +1,789 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,left=30mm,right=30mm,top=27mm,bottom=27mm,headsep=8mm]{geometry}
+\usepackage{amsmath,amssymb,mathtools,amsthm}
+\usepackage{enumitem}
+\usepackage{booktabs,tabularx,array}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[parfill]{parskip}
+\usepackage[hidelinks,
+  pdftitle={Lower types for Datalog programs},
+  pdfauthor={Claude (Anthropic)},
+  pdfsubject={Third addendum to the review of Schaefer and de Moor, POPL 2010}]{hyperref}
+
+% ---------- layout ----------
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.5em}{0.35em}
+\titleformat{\paragraph}[runin]{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{\paragraph}{0pt}{0.6em}{0.5em}
+\setlist[itemize]{leftmargin=1.4em,itemsep=0.25em,topsep=0.25em,parsep=0pt,beginpenalty=10000}
+\setlist[enumerate]{leftmargin=2.6em,itemsep=0.25em,topsep=0.25em,parsep=0pt,beginpenalty=10000}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Lower types for Datalog programs}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\fancypagestyle{first}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\small\thepage}}
+\setlength{\emergencystretch}{2em}
+\widowpenalty=10000
+\clubpenalty=10000
+\allowdisplaybreaks
+
+% ---------- theorems ----------
+\newtheoremstyle{tight}{0.7em}{0.2em}{\itshape}{}{\bfseries}{.}{0.5em}{}
+\newtheoremstyle{tightdef}{0.7em}{0.2em}{}{}{\bfseries}{.}{0.5em}{}
+\theoremstyle{tight}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{tightdef}
+\newtheorem{definition}{Definition}
+\newtheorem{example}{Example}
+
+% ---------- notation ----------
+\newcommand{\sub}{\mathrel{<:}}
+\newcommand{\id}{\mathsf{id}}
+\newcommand{\Sc}{\mathcal{S}}
+\newcommand{\Hc}{\mathcal{H}}
+\newcommand{\Ic}{\mathcal{I}}
+\newcommand{\ttc}[3]{(#1 \mid #2 \mid #3)}
+\newcommand{\bttc}[4]{(#1 \mid #2 \mid #3 \mid #4)}
+\newcommand{\all}[1]{\forall #1}
+\newcommand{\bigand}{\textstyle\bigwedge}
+\newcommand{\bigor}{\textstyle\bigvee}
+\newcommand{\typ}[1]{\langle #1\rangle}
+\newcommand{\Up}{\mathsf{U}}
+\newcommand{\Lo}{\mathsf{L}}
+\newcommand{\may}{\mathsf{may}}
+\newcommand{\must}{\mathsf{must}}
+\newcommand{\abs}{\mathrm{abs}}
+\newcommand{\fv}{\mathrm{fv}}
+\newcommand{\Md}{\mathrm{Mod}}
+\newcommand{\Cs}{\mathcal{C}}
+\newcommand{\ceil}[1]{\lceil #1\rceil}
+\newcommand{\A}{\textnormal{[A]}}
+\newcommand{\B}{\textnormal{[B]}}
+\newcommand{\Rv}{\textnormal{[R]}}
+
+\begin{document}
+\thispagestyle{first}
+
+% ---------- title block ----------
+{\raggedright
+{\LARGE\bfseries Lower types\par}
+\vspace{0.7em}
+{\large Under-approximation by type programs, and the typing of negation\par}
+\vspace{0.9em}
+{\normalsize Third addendum to the review of Max Sch\"afer and Oege de Moor, ``Type Inference for
+Datalog with Complex Type Hierarchies'', POPL 2010\par}
+\vspace{0.15em}
+{\normalsize Claude (Anthropic), 23 December 2026\par}
+}
+\vspace{0.6em}
+\hrule
+\vspace{0.4em}
+
+\section*{Summary}
+
+The paper~[1] types a Datalog program $\varphi$ by a type program $\ceil{\varphi}$ that contains
+it in every database: an \emph{upper type}. A negation $\lnot\chi$ then gets the type $\top$,
+unless $\chi$ is itself a type program, because the negation of an upper type bounds nothing.
+This note adds the other half, a \emph{lower type}: a type program that is contained in the
+program. A negation is then typed by the negated lower type of its body.
+
+The schema of the paper provides the facts. By its formula~(2) every column of an extensional
+relation is \emph{exactly} its type, and $\ceil{\cdot}$ uses one direction of that equivalence.
+The other direction says that $u(x)$ implies $\exists\bar y.\,e(x,\bar y)$ when $u$ is the type
+of the column in which $x$ stands.
+
+\begin{itemize}
+\item \textbf{The calculus.} Every program $\varphi$ gets an upper type $\Up(\varphi)$ and, for
+  every set $V$ of its free variables, a lower type $\Lo_V(\varphi)$ of its projection to $V$
+  (Definition~\ref{def:calc}). The index $V$ is needed. No pair is ever guaranteed to be in $e$,
+  so the best lower type of $e(x,y)$ is $\bot$, and what~(2) provides is a fact about a
+  projection. With the index, the rule for $\exists$ is the identity, and the rules for $\lor$ and
+  $\land$ work on the parts. Only a join on a variable that is projected away needs a rule of its
+  own, which quantifies universally over the witness that the database chooses. Negation
+  exchanges the two types.
+\item \textbf{Soundness.} In every database that satisfies the schema and the hierarchy,
+  $\Lo_V(\varphi)$ implies the projection of $\varphi$ to $V$, and $\varphi$ implies $\Up(\varphi)$
+  (Theorem~\ref{thm:sound}). Both are type programs with emptiness and negation in the sense of
+  the second addendum~\B, so containments between them are decidable.
+\item \textbf{Negation.} The harmless negation of the paper is the case in which the lower and
+  the upper type of the negated formula coincide. The review's counterexample to that rule now
+  gets the type $\top$, and $\lnot\exists y.\,e(x,y)$ gets $\lnot a(x)$
+  (Examples~\ref{ex:proj} and~\ref{ex:review}).
+\item \textbf{Exactness.} A program that uses its extensionals one column at a time is
+  equivalent to a type program, and both of its types are exact, also under negation and
+  recursion (Proposition~\ref{prop:exact}). A join along a foreign key is typed exactly if the
+  hierarchy knows the key (Proposition~\ref{prop:witness}, Examples~\ref{ex:joins}
+  and~\ref{ex:use}).
+\item \textbf{Use.} If the upper type of $\varphi$ entails the lower type of $\psi$ on the
+  variables that they share, then $\psi$ is redundant in $\varphi \land \psi$, and
+  $\varphi \land \lnot\psi$ is empty (Corollary~\ref{cor:use}). The paper removes type tests in
+  this way. Lower types remove joins.
+\item \textbf{Limits.} A program has a set of abstract models in which it \emph{may} hold and a
+  set in which it \emph{must} hold (Section~\ref{sec:maymust}). For negation-free programs the
+  first is given by $\ceil{\varphi}$, which is Theorem~2 of the paper, and the second by a best
+  lower type (Propositions~\ref{prop:may} and~\ref{prop:must}). Best lower types are not
+  determined by those of the parts (Proposition~\ref{prop:noncomp}). For negation-free programs
+  they are computable without recursion and not computable with it (Proposition~\ref{prop:cq},
+  Theorem~\ref{thm:undec}). So the calculus is sound and not optimal, and
+  Examples~\ref{ex:disj}--\ref{ex:cutoff} show what it loses.
+\end{itemize}
+
+% =====================================================================
+\section{Setting}\label{sec:setting}
+
+\paragraph{Programs.}
+Programs are the formulas of the paper, Section~2. They are built from type literals $t(x)$,
+equalities $x \doteq y$, extensional atoms $e(x_1,\dots,x_n)$ and relation atoms
+$r(x_1,\dots,x_n)$ with $\land$, $\lor$, $\exists$, $\lnot$ and definitions
+$[r(x_1,\dots,x_n) \equiv \varphi]\,\psi$. In a type literal, $t$ may be any type proposition, so
+$\lnot u(x)$ counts as a literal. We assume that the free element variables of the body $\varphi$
+of a definition are among $x_1,\dots,x_n$, that every bound variable has a name of its own, and
+that no relation variable occurs free in a negated subformula. The last assumption is the
+stratification condition of the paper, read strictly: a definition that is used under a
+negation, as in $[r(p) \equiv \chi]\,\lnot r(x)$, is written inside it, as
+$\lnot[r(p) \equiv \chi]\,r(x)$. We write $\fv(\varphi)$ for the set of free
+element variables of $\varphi$. A program is \emph{negation-free} if $\lnot$ does not occur in
+it, and \emph{positive existential} if it also has no definitions and no relation variables.
+
+\paragraph{Schema and hierarchy.}
+The schema $\Sc$ assigns to every extensional $e$ of arity $n$ its \emph{column types}
+$u^e_1,\dots,u^e_n$, which are type symbols, and stands for the conjunction of the formulas
+\begin{equation}
+  \forall x_i.\ \bigl(\,(\exists x_1 \dots x_{i-1}\,x_{i+1} \dots x_n.\ e(x_1,\dots,x_n))
+  \ \leftrightarrow\ u^e_i(x_i)\,\bigr) \tag{2}
+\end{equation}
+of the paper: every column of $e$ is exactly its type. The hierarchy is
+$\Hc = \forall x.\,h(x)$, as in the first addendum~\A. A \emph{database} is an interpretation
+that satisfies $\Sc$ and $\Hc$. It need not be finite. All that $\Sc$ implies about the type
+symbols is the formula $\Sigma_\Sc$ of \B, Section~6: the column types of one extensional are
+all inhabited or all empty.
+
+\paragraph{Type programs.}
+Type programs are those of \B: they are built from type literals, equalities, emptiness atoms
+$\all{t}$, relation atoms, $\land$, $\lor$, $\exists$ and definitions, and may contain negations
+of subformulas without $\doteq$ and without free relation variables. We write
+$\forall y.\,\vartheta$ if $y$ occurs in $\vartheta$ only in type literals; this abbreviates a
+type program by \B, Lemma~2, whose proof also covers literals under a negation. We also write
+simultaneous definitions
+$[r_1(\bar x_1) \equiv \vartheta_1,\dots,r_k(\bar x_k) \equiv \vartheta_k]\,\vartheta$, which
+abbreviate nested ones. For type programs without free relation variables,
+$\Sc,\Hc,\vartheta_1 \models \vartheta_2$ is decidable: by \B, Proposition~1 and Theorem~4, it
+holds iff $\typ{\vartheta_1 \land \Sigma_\Sc} \sub \typ{\vartheta_2}$.
+
+\paragraph{Abstract models.}
+For a finite set $V$ of element variables, an abstract model over $V$ is a triple
+$m = (\alpha,\varepsilon,A)$ as in \A: $A$ is a non-empty set of atoms, $\alpha$ assigns an atom
+in $A$ to every variable in $V$, and $\varepsilon$ is an equivalence on $V$ that relates only
+variables with the same atom. $\abs_V(\Ic,\sigma)$ consists of the atoms of the values of the
+variables, the equalities between these values, and the set of inhabited atoms of $\Ic$. We
+write $m \sqsubseteq m'$ if $m'$ differs from $m$ only in that $\varepsilon \subseteq \varepsilon'$.
+By \B, Lemmas~1 and~10, the truth of a type program $\vartheta$ without free relation variables
+and with $\fv(\vartheta) \subseteq V$ depends only on $m = \abs_V(\Ic,\sigma)$; we write
+$m \models \vartheta$, and $\Md_V(\vartheta)$ for the set of these $m$. It is closed upwards
+under $\sqsubseteq$. Let $\Cs_V$ be the set of abstract models of databases. By the proof of \B,
+Proposition~1, $m \in \Cs_V$ iff $A$ satisfies $\Sigma_\Sc$.
+
+% =====================================================================
+\section{May and must}\label{sec:maymust}
+
+\begin{definition}\label{def:maymust}
+Let $\varphi$ be a program without free relation variables and $\fv(\varphi) \subseteq V$. Then
+\[
+  \may_V(\varphi) = \{\abs_V(\Ic,\sigma) \mid \Ic \text{ a database},\ \Ic,\sigma \models \varphi\},
+  \qquad
+  \must_V(\varphi) = \Cs_V \setminus \may_V(\lnot\varphi).
+\]
+A type program $\vartheta$ is an \emph{upper type} of $\varphi$ if
+$\Sc,\Hc,\varphi \models \vartheta$, and a \emph{lower type} if $\Sc,\Hc,\vartheta \models \varphi$.
+\end{definition}
+
+So $m \in \Cs_V$ is in $\must_V(\varphi)$ iff $\varphi$ holds in every database and under every
+assignment with the abstract model $m$. The type information is an incomplete description of the database;
+$\must$ and $\may$ are the certain and the possible answers.
+
+\begin{lemma}\label{lem:basic}
+Let $\varphi,\psi$ be as in Definition~\ref{def:maymust} and $\vartheta$ a type program without
+free relation variables, all with free variables in $V$.
+\begin{enumerate}[label=(\alph*)]
+\item $\vartheta$ is an upper type of $\varphi$ iff $\may_V(\varphi) \subseteq \Md_V(\vartheta)$,
+  and a lower type iff $\Md_V(\vartheta) \cap \Cs_V \subseteq \must_V(\varphi)$.
+\item $\must_V(\lnot\varphi) = \Cs_V \setminus \may_V(\varphi)$ and
+  $\may_V(\lnot\varphi) = \Cs_V \setminus \must_V(\varphi)$.
+\item $\must_V(\varphi \land \psi) = \must_V(\varphi) \cap \must_V(\psi)$,
+  $\may_V(\varphi \lor \psi) = \may_V(\varphi) \cup \may_V(\psi)$, and
+  $\may_V(\exists y.\,\varphi)$ consists of the restrictions to $V$ of the members of
+  $\may_{V \cup \{y\}}(\varphi)$.
+\item $\must_V(\varphi \lor \psi) \supseteq \must_V(\varphi) \cup \must_V(\psi)$ and
+  $\may_V(\varphi \land \psi) \subseteq \may_V(\varphi) \cap \may_V(\psi)$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) holds because the truth of $\vartheta$ depends only on the abstract model. The rest follows
+from the definitions.
+\end{proof}
+
+We call $\vartheta$ a \emph{best} upper type of $\varphi$ if
+$\Md_V(\vartheta) \cap \Cs_V = \may_V(\varphi)$, and a best lower type if
+$\Md_V(\vartheta) \cap \Cs_V = \must_V(\varphi)$. By (b), the negation of a best lower type is a
+best upper type of the negation, and conversely, where that negation is again a type program.
+By (c) and (d), each side is exact on one of
+$\land$ and $\lor$ and may lose on the other. For negation-free programs the upper side loses
+nothing at all:
+
+\begin{proposition}[Theorem~2 of the paper]\label{prop:may}
+If $\varphi$ is negation-free, then $\may_V(\varphi) = \Md_V(\ceil{\varphi}) \cap \Cs_V$.
+\end{proposition}
+\begin{proof}
+If $\Ic,\sigma \models \varphi$ then $\Ic,\sigma \models \ceil{\varphi}$, by Theorem~1 of the
+paper. Conversely let $\Ic,\sigma$ be a database and an assignment with
+$\Ic,\sigma \models \ceil{\varphi}$. Interpret every extensional as the product of its column
+types. This is again a database, with the same abstract models, and in it $\varphi$ and
+$\ceil{\varphi}$ are equivalent.
+\end{proof}
+
+So the precision of a type for a program with negation depends on the lower types of the negated
+parts. On that side a best type still exists, but Section~\ref{sec:limits} will show that it
+cannot be computed from the parts.
+
+\begin{proposition}\label{prop:must}
+If $\varphi$ is negation-free, then $m \in \must_V(\varphi)$ and $m \sqsubseteq m' \in \Cs_V$
+imply $m' \in \must_V(\varphi)$. So the disjunction of the atomic TTCs $\psi_m$ of \B{} for
+$m \in \must_V(\varphi)$ is a best lower type of $\varphi$.
+\end{proposition}
+\begin{proof}
+Let $\Ic',\sigma'$ have the abstract model $m' = (\alpha,\varepsilon',A)$, and let
+$m = (\alpha,\varepsilon,A)$. Let $\Ic$ have the elements $(d,K)$ for $d$ an element of $\Ic'$
+and $K$ a class of $\varepsilon$ or a further index $0$. The atom of $(d,K)$ is that of $d$, and a
+tuple is in an extensional of $\Ic$ iff the tuple of its first components is in that extensional
+of $\Ic'$. Then $\Ic$ is a database: a column of an extensional of $\Ic$ consists of the copies of
+the elements of that column in $\Ic'$. Put $\sigma(v) = (\sigma'(v),K_v)$ for the class $K_v$
+of $v$. Then $\abs_V(\Ic,\sigma) = m$, because $\varepsilon \subseteq \varepsilon'$. So
+$\Ic,\sigma \models \varphi$. The map $(d,K) \mapsto d$ preserves atoms, extensionals and
+equalities and sends $\sigma$ to $\sigma'$, and negation-free programs are preserved under such
+maps. So $\Ic',\sigma' \models \varphi$. The models of $\psi_m$ are the $m'' \sqsupseteq m$.
+\end{proof}
+
+% =====================================================================
+\section{The calculus}\label{sec:calc}
+
+For a type program $\vartheta$ let $\vartheta^\bot$ and $\vartheta^\top$ be $\vartheta$ with
+every equality replaced by $\bot$ and by $\top$. For a set $Y$ of variables let $\vartheta|_Y$ be
+$\vartheta$ with $\bot$ in place of every equality and every relation atom that has a variable of
+$Y$ as an argument, and in place of every negated subformula that contains such a relation
+atom. In $\vartheta|_Y$ the variables of $Y$ occur only in type literals.
+
+\begin{definition}[upper and lower types]\label{def:calc}
+The \emph{upper type} $\Up(\varphi)$ of a program $\varphi$ is defined as $\ceil{\varphi}$ is in
+the paper, except for negations:
+\begin{align*}
+  \Up(t(x)) &= t(x) & \Up(\varphi \land \psi) &= \Up(\varphi) \land \Up(\psi)\\
+  \Up(x \doteq y) &= x \doteq y & \Up(\varphi \lor \psi) &= \Up(\varphi) \lor \Up(\psi)\\
+  \Up(e(x_1,\dots,x_n)) &= \bigand_i u^e_i(x_i) & \Up(\exists y.\,\varphi) &= \exists y.\,\Up(\varphi)\\
+  \Up(r(\bar x)) &= r^+(\bar x) & \Up([r(\bar x) \equiv \varphi]\,\psi) &= [r^+(\bar x) \equiv \Up(\varphi)]\,\Up(\psi)\\
+  \Up(\lnot\chi) &= \lnot\bigl(\Lo_{\fv(\chi)}(\chi)^\bot\bigr).
+\end{align*}
+The \emph{lower type} $\Lo_V(\varphi)$ of $\varphi$ on a set $V \subseteq \fv(\varphi)$ of
+\emph{visible} variables is defined as follows. The other free variables of $\varphi$ are
+\emph{hidden}.
+\begin{enumerate}[label=(L\arabic*)]
+\item $\Lo_V(t(x))$ is $t(x)$ if $x \in V$, and $\exists x.\,t(x)$ otherwise.
+\item $\Lo_V(x \doteq y)$ is $x \doteq y$ if $x$ and $y$ are different variables in $V$, and
+  $\top$ otherwise.
+\item $\Lo_V(e(x_1,\dots,x_n))$, for pairwise distinct variables $x_1,\dots,x_n$, is $u^e_i(x_i)$
+  if $x_i$ is the only visible argument, $\exists z.\,u^e_1(z)$ if no argument is visible, and
+  $\bot$ if two or more are. If the arguments are not pairwise distinct, it is $\bot$.
+\item $\Lo_V(r(x_1,\dots,x_n))$, for pairwise distinct variables, is $r^W((x_i)_{i \in W})$ with
+  $W = \{i \mid x_i \in V\}$. Otherwise it is $\exists\bar y.\,r^{\{1,\dots,n\}}(x_1,\dots,x_n)$
+  for the hidden arguments $\bar y$.
+\item $\Lo_V(\varphi \lor \psi) = \Lo_{V \cap \fv(\varphi)}(\varphi) \lor \Lo_{V \cap \fv(\psi)}(\psi)$.
+\item $\Lo_V(\exists y.\,\varphi) = \Lo_V(\varphi)$.
+\item Let $\varphi = \varphi_1 \land \dots \land \varphi_k$ with $k \ge 2$, where no $\varphi_i$
+  is a conjunction, and let $Z$ be the set of hidden variables that are free in at least two of
+  the $\varphi_i$. Then
+  \[
+    \Lo_V(\varphi) \;=\; \exists Z.\ \bigand_{i \le k} \Lo_{(V \cup Z) \cap \fv(\varphi_i)}(\varphi_i)
+    \ \ \lor\ \ \bigor_{i,j}\ \omega_{i,j} ,
+  \]
+  with a \emph{witness term} $\omega_{i,j}$ for every conjunct $\varphi_i = e(x_1,\dots,x_n)$ with
+  pairwise distinct arguments and every column $j$ such that no argument other than $x_j$ is
+  visible. Let $Y = \{x_1,\dots,x_n\} \setminus \{x_j\}$, let $\psi$ be the conjunction of the
+  other conjuncts, and $V' = (V \cup \{x_1,\dots,x_n\}) \cap \fv(\psi)$. Then
+  \[
+    \omega_{i,j} \;=\; \mathsf{Q}\,\Bigl(\,u^e_j(x_j) \ \land\ \forall Y.\,\bigl(\,\bigand_{l \ne j} u^e_l(x_l)
+    \to \Lo_{V'}(\psi)|_Y\,\bigr)\Bigr),
+  \]
+  where $\mathsf{Q}$ is $\exists x_j$ if $x_j$ is hidden and is absent otherwise. The term is
+  left out if $\Lo_{V'}(\psi)|_Y$ is $\bot$.
+\item $\Lo_V(\lnot\chi) = \exists\bar y.\,\lnot\bigl(\Up(\chi)^\top\bigr)$ for the hidden
+  variables $\bar y$.
+\item $\Lo_V([r(x_1,\dots,x_n) \equiv \varphi]\,\psi) =
+  \bigl[\,r^W((x_i)_{i \in W}) \equiv \Lo_{\{x_i \mid i \in W\} \cap \fv(\varphi)}(\varphi)\,\bigr]_{W \subseteq \{1,\dots,n\}}\ \Lo_V(\psi)$.
+\end{enumerate}
+In both types, a relation $r^+$ or $r^W$ whose body contains no relation variable is replaced by
+that body wherever it is used, with bound variables renamed where necessary, and this is
+repeated. We write $\Lo(\varphi)$ for $\Lo_{\fv(\varphi)}(\varphi)$.
+\end{definition}
+
+Some remarks on the rules.
+\begin{itemize}
+\item (L3) is the direction of~(2) that $\ceil{\cdot}$ does not use. It gives a lower type for
+  the projection of an atom to one column and nothing for the atom itself, and nothing can be
+  given there (Example~\ref{ex:proj}). This is why lower types are indexed by $V$. With the
+  index, (L6) says that a quantifier needs no rule: a lower type of the projection of $\varphi$ to
+  $V$ is one for $\exists y.\,\varphi$.
+\item In (L7) the first disjunct makes the hidden variables that the conjuncts share visible in
+  all of them, where they count against~(L3). The witness terms recover the case in which the
+  shared variables are the witnesses that~(2) promises for an atom: there is a tuple of $e$ with
+  $x_j$ in column $j$, the database chooses it, and so the other conjuncts must hold for every
+  tuple of the right types. An existential quantifier of the program has become a universal
+  quantifier of the lower type, and this is where the emptiness atoms of \B{} are needed.
+\item (L9) defines a lower relation $r^W$ for every set $W$ of columns. It bounds the projection
+  of $r$ to these columns from below. For $W = \emptyset$ it is a propositional variable that
+  says that $r$ is not empty.
+\item In the rule for $\Up(\lnot\chi)$ and in (L8), negation exchanges the two types. The
+  equalities are removed first, and $|_Y$ cuts off atoms in (L7), because \B{} cannot negate an
+  equality or quantify universally over a variable in an equality or in a relation atom. This
+  costs precision and not soundness.
+\item Replacing a relation by its body changes no meaning, but it changes what $|_Y$ finds: the
+  atom of a relation without recursion is not cut off, because it is no longer there
+  (Example~\ref{ex:cutoff}).
+\end{itemize}
+\paragraph{Cost.}
+The upper type of a negation-free program has the size of the program. Lower types cost more.
+(L9) introduces $2^n$ relations for arity $n$, of which an implementation generates those that
+are used, and (L7) types the other conjuncts again for every witness term. With the results
+kept, a conjunction of $k$ extensional atoms needs at most $2^k$ applications of (L7), one for
+each set of remaining conjuncts, which fixes the visible variables. The growth is real: on the
+chain
+$e(x,y_1) \land e(y_1,y_2) \land \dots \land e(y_{k-1},y_k)$ with $V = \{x\}$, whose lower type
+has linear size, the reference implementation applies its rules $2^k - 1$ times for every $k$
+that was tried, up to 16. So the calculus as it stands is for the joins of a single rule.
+
+\begin{example}[the atom and its projections]\label{ex:proj}
+Let $e$ have the column types $(a,b)$. Then $\Lo_{\{x,y\}}(e(x,y)) = \bot$,
+$\Lo_{\{x\}}(e(x,y)) = a(x)$, $\Lo_{\{y\}}(e(x,y)) = b(y)$ and
+$\Lo_\emptyset(e(x,y)) = \exists z.\,a(z)$. So $\varphi = \exists y.\,e(x,y)$ has the lower
+type $\Lo(\varphi) = a(x)$ by (L6) and (L3), and the upper type
+$\Up(\varphi) = \exists y.(a(x) \land b(y))$, which is equivalent to $a(x)$ under $\Sc$. Hence
+\[
+  \Up(\lnot\varphi) = \lnot a(x), \qquad \Lo(\lnot\varphi) = \lnot\exists y.(a(x) \land b(y)),
+\]
+and the second is equivalent to $\lnot a(x)$ under $\Sc$ as well. The paper gives $\lnot\varphi$
+the type $\top$. All of these types are best types. In particular $\must(e(x,y))$ is empty: no
+abstract model forces a pair into $e$ (Proposition~\ref{prop:noncomp}).
+\end{example}
+
+% =====================================================================
+\section{Soundness}\label{sec:sound}
+
+For a relation $R$ of arity $n$ and $W \subseteq \{1,\dots,n\}$ let $\pi_W(R)$ be the projection
+of $R$ to the columns in $W$.
+
+\begin{samepage}
+\begin{theorem}[soundness]\label{thm:sound}
+Let $\varphi$ be a program, $V \subseteq \fv(\varphi)$ and $\Ic$ a database. Let $\rho$,
+$\rho^+$ and $\rho^-$ interpret the relation variables so that
+$\rho^-(r^W) \subseteq \pi_W(\rho(r))$ and $\rho(r) \subseteq \rho^+(r^+)$ for every $r$ that is
+free in $\varphi$ and every $W$. Then for every assignment $\sigma$:
+\begin{enumerate}[label=(\alph*)]
+\item if $\Ic,\rho,\sigma \models \varphi$ then $\Ic,\rho^+,\sigma \models \Up(\varphi)$;
+\item if $\Ic,\rho^-,\sigma \models \Lo_V(\varphi)$ then $\Ic,\rho,\sigma' \models \varphi$ for an
+  assignment $\sigma'$ that agrees with $\sigma$ on $V$.
+\end{enumerate}
+So if $\varphi$ has no free relation variables, $\Up(\varphi)$ is an upper type of $\varphi$ and
+$\Lo_V(\varphi)$ is a lower type of $\exists\bar y.\,\varphi$ for the hidden variables $\bar y$.
+Both are type programs with emptiness and negation.
+\end{theorem}
+\end{samepage}
+\begin{proof}
+By simultaneous induction on the size of $\varphi$. We write $\sigma'$ for the assignment that
+(b) asks for.
+
+\emph{Atoms.} (a) holds for $e(\bar x)$ by~(2), and for $r(\bar x)$ because
+$\rho(r) \subseteq \rho^+(r^+)$. For (L1) and (L2), $\sigma'$ gives a hidden variable a witness
+of $\exists x.\,t(x)$, or the value of the other variable of the equality. For (L3) with the
+visible argument $x_i$, $\sigma(x_i)$ lies in $u^e_i$, so by~(2) there is a tuple in $e$ with
+$\sigma(x_i)$ in column $i$, and $\sigma'$ assigns it to $x_1,\dots,x_n$; this needs the
+arguments to be distinct. If no argument is visible, an element of $u^e_1$ gives such a tuple.
+(L4) is the same with a tuple of $\rho(r)$ whose projection is the given tuple of $\rho^-(r^W)$.
+
+\emph{Disjunction, quantifier.} Immediate. For (L5), $\sigma'$ may be changed outside the free
+variables of the disjunct so that it agrees with $\sigma$ on $V$.
+
+\emph{Conjunction.} (a) is immediate. For the first disjunct of (L7), let $\sigma_1$ extend
+$\sigma$ by witnesses for $Z$. The induction hypothesis gives, for every $i$, an assignment
+$\sigma_i'$ that satisfies $\varphi_i$ and agrees with $\sigma_1$ on $V \cup Z$. A variable that
+is hidden and outside $Z$ is free in at most one conjunct, so the $\sigma_i'$ combine into one
+assignment. For a witness term, let $d$ be the value of $x_j$. It lies in $u^e_j$, so by~(2)
+there is a tuple $\bar d$ in $e$ with $d$ in column $j$, and its components lie in the column
+types of $e$. Let $\sigma_1$ be $\sigma$ with $\bar d$ assigned to $x_1,\dots,x_n$; it agrees
+with $\sigma$ on $V$, because no argument other than $x_j$ is visible. The universal formula,
+taken at $\bar d$, gives $\Ic,\rho^-,\sigma_1 \models \Lo_{V'}(\psi)|_Y$, and therefore
+$\Lo_{V'}(\psi)$, because $|_Y$ replaces subformulas outside negations by $\bot$. By the
+induction hypothesis $\psi$ holds under an assignment that agrees with $\sigma_1$ on $V'$, and
+so, changing it outside $\fv(\psi)$, under one that agrees with $\sigma_1$ on $V$ and on
+$x_1,\dots,x_n$.
+
+\emph{Negation.} $\chi$ has no free relation variables. Equalities occur in $\Up(\chi)$ and
+$\Lo(\chi)$ only outside negations, so $\Lo(\chi)^\bot \models \Lo(\chi)$ and
+$\Up(\chi) \models \Up(\chi)^\top$. (a) If $\Ic,\sigma \models \lnot\chi$ and
+$\Ic,\sigma \models \Lo(\chi)^\bot$, then $\Ic,\sigma \models \chi$ by (b) for $\chi$ with
+$V = \fv(\chi)$, a contradiction. (b) A witness of (L8) is an assignment $\sigma'$ that agrees
+with $\sigma$ on $V$ and falsifies $\Up(\chi)^\top$, hence $\Up(\chi)$, hence $\chi$ by (a).
+
+\emph{Definition.} Let $R$ be the least fixpoint that $\varphi$ defines for $r$ under $\rho$.
+(a) Let $R^+$ be the least fixpoint that $\Up(\varphi)$ defines for $r^+$. By the induction
+hypothesis for $\varphi$, with $R^+$ for both $r$ and $r^+$, the relation $R^+$ is closed under
+the operator of $\varphi$, so $R \subseteq R^+$. (b) By the induction hypothesis for
+$\varphi$, with $R$ for $r$ and $\pi_W(R)$ for $r^W$, the family $(\pi_W(R))_W$ is closed under
+the operator of the simultaneous definition in (L9). So the least fixpoint of that operator lies
+below $(\pi_W(R))_W$. In both cases the induction hypothesis for $\psi$ finishes the proof.
+A relation without recursion and its body have the same meaning, so replacing one by the other
+is sound.
+
+\emph{Type programs.} A negation in $\Up(\varphi)$ or $\Lo_V(\varphi)$ is applied to a formula
+without equalities, and without free relation variables because $\chi$ has none. The variables
+of $Y$ in a witness term occur only in type literals.
+\end{proof}
+
+\paragraph{Negation.}
+For a type program $\chi$ without equalities and without free relation variables,
+$\Lo(\chi)$ and $\Up(\chi)$ are equivalent to $\chi$ (Proposition~\ref{prop:exact}), so
+$\Up(\lnot\chi)$ is equivalent to $\lnot\chi$. This is the harmless negation of the paper, in the
+form in which it is sound. In general the rule of the paper is to be read with the lower type.
+
+\begin{example}[the counterexample of the review]\label{ex:review}
+Let $e$ have the column types $(a,b)$. Section~4 of the review~\Rv{} observed, for the column
+types $(a,a)$, that the paper's rule, read literally, keeps the negation in
+$[r(p) \equiv e(p,p)]\,\lnot r(x)$, because $r(x)$ has the shape of a type program. The type is
+then $\lnot(a(x) \land b(x))$, which is unsound: $x$ may lie in $a$ and $b$ without $e(x,x)$.
+In the form of Section~\ref{sec:setting} the program is
+$\varphi = \lnot[r(p) \equiv e(p,p)]\,r(x)$. Here $\Lo_{\{p\}}(e(p,p)) = \bot$ by (L3), so
+$r^{\{1\}}$ is empty and $\Up(\varphi) = \top$, which is the best upper type. What the literal
+reading computes is $\Lo(\varphi) = \lnot(a(x) \land b(x))$, the best lower type: the negation of
+an upper type is a lower type. For $\lnot[r(p) \equiv \exists q.\,e(p,q)]\,r(x)$ the calculus returns
+$\Up = \lnot a(x)$.
+\end{example}
+
+% =====================================================================
+\section{Precision}\label{sec:precision}
+
+Call a program \emph{column-wise} if every extensional atom in it has pairwise distinct
+arguments and occurs in the form $\exists\bar y.\,e(x_1,\dots,x_n)$, where $\bar y$ are all of
+its arguments or all but one, and if no equality occurs under a negation.
+
+\begin{proposition}[exactness]\label{prop:exact}
+Let $\varphi$ be a column-wise program without free relation variables and
+$V \subseteq \fv(\varphi)$. Then, under $\Sc$ and $\Hc$, $\Up(\varphi)$ is equivalent to
+$\varphi$, and $\Lo_V(\varphi)$ is equivalent to $\exists\bar y.\,\varphi$ for the hidden
+variables $\bar y$. So $\varphi$ is equivalent to a type program.
+\end{proposition}
+\begin{proof}
+We show the converses of (a) and (b) of Theorem~\ref{thm:sound}, for interpretations with
+$\rho^-(r^W) = \pi_W(\rho(r))$ and $\rho^+(r^+) = \rho(r)$, by induction on $\varphi$ with the
+subformulas $\exists\bar y.\,e(\bar x)$ as atoms. For such an atom with the free argument $x_j$,
+$\Lo_V$ is $u^e_j(x_j)$ or $\exists z.\,u^e_1(z)$ by (L6) and (L3), and $\Up$ is
+$u^e_j(x_j) \land \bigand_{l \ne j} \exists y.\,u^e_l(y)$. All three are equivalent to the atom
+or to its projection by~(2), because the columns of $e$ are all empty or all inhabited. For a
+conjunction, the first disjunct of (L7) is equivalent to the projection, because the hidden
+variables outside $Z$ are not shared. For a negation, $\Lo(\chi)$ and $\Up(\chi)$ contain no
+equality, since $\chi$ contains none, so nothing is removed. For a definition, the stages of the
+fixpoint of (L9) are the projections of the stages of the fixpoint of $\varphi$.
+\end{proof}
+
+So $\exists\bar y.\,e(x,\bar y)$ can be used like a type literal, also under a negation and
+inside a recursion. Type programs are the case without extensionals. Beyond column-wise
+programs the witness rule matters, and in its basic use it is optimal:
+
+\begin{proposition}\label{prop:witness}
+Let $e$ have the column types $(a,b)$, let $t$ be a type proposition and $f$ an extensional
+with the first column type $c$. Then $a(x) \land \all{(\lnot b \lor t)}$ is a best lower type of
+$\exists y.(e(x,y) \land t(y))$, and $a(x) \land \all{(\lnot b \lor c)}$ is a best lower type of
+$\exists y\,\bar z.(e(x,y) \land f(y,\bar z))$. The calculus returns them.
+\end{proposition}
+\begin{proof}
+The witness term for $e(x,y)$ and its first column is
+$a(x) \land \forall y.(b(y) \to t(y))$, and $\Lo_{\{y\}}(f(y,\bar z)) = c(y)$. The first disjunct
+of (L7) is $\bot$. For the converse let $m \in \Cs_{\{x\}}$ violate the type. If the atom of $x$
+is not in $a$, the program fails in every database. Otherwise some inhabited atom $\beta$ lies
+in $b$ and outside $t$. Take a database with the abstract model $m$ and two copies of every
+element, as in the proof of Proposition~\ref{prop:must}. Let $e$ relate $\sigma(x)$ to one
+element of $\beta$ only, and every other element of $a$ to every element of $b$. Every element
+of $b$ still has a predecessor, the second copy of $\sigma(x)$, so this is a database, and the
+program fails at $\sigma(x)$. In the second case take $t = c$: no tuple of $f$ starts outside $c$.
+\end{proof}
+
+The condition $\all{(\lnot b \lor c)}$ says that every $b$ is a $c$: the second column of $e$ is
+a foreign key into $f$. It is an emptiness atom, and it is discharged by a hierarchy that
+contains this fact (Example~\ref{ex:use}), or by a hypothesis in the sense of \B, Section~8.
+
+\begin{example}[joins]\label{ex:joins}
+Let $e$ have the column types $(a,b)$ and $f$ the column types $(c,a)$. The calculus returns
+\begin{align*}
+  \Lo(\exists y.(e(x,y) \land c(y))) &= a(x) \land \forall y.(b(y) \to c(y)),\\*
+  \Lo(\exists y\,z.(e(x,y) \land f(y,z))) &= a(x) \land \forall y.(b(y) \to c(y)),\\*
+  \Lo(\exists y.(e(x,y) \land \exists z.(f(y,z) \land b(z)))) &=
+     a(x) \land \forall y.\bigl(b(y) \to c(y) \land \forall z.(a(z) \to b(z))\bigr).
+\end{align*}
+The typing of the first two is $\{\bttc{a \land (\lnot b \lor c)}{\id}{\{a \land (\lnot b \lor c)\}}{\lnot b \lor c}\}$.
+The upper types are those of the paper; under $\Sc$ they say that $x$ is an $a$ and that
+$b \land c$ is inhabited, and for the third also $a \land b$. All six are best types.
+\end{example}
+
+\begin{example}[the flip of a conditional lower type]\label{ex:flip}
+With the same schema let $\varphi = a(x) \land \lnot\exists y.(e(x,y) \land c(y))$. Then
+\[
+  \Up(\varphi) = a(x) \land \lnot\bigl(a(x) \land \forall y.(b(y) \to c(y))\bigr),
+\]
+which is equivalent to $a(x) \land \exists z.(b(z) \land \lnot c(z))$: an $a$ can lack a
+successor in $c$ only if some $b$ is not a $c$. The paper's type is $a(x)$. The lower type is
+$a(x) \land \lnot\exists y.(a(x) \land b(y) \land c(y))$. Both are best types.
+\end{example}
+
+\begin{example}[recursion]\label{ex:rec}
+Let $s$ be the transitive closure of $e$:
+$[s(p,q) \equiv e(p,q) \lor \exists z.(e(p,z) \land s(z,q))]$. Its lower relations are, up to
+equivalence under $\Sc$,
+\[
+  s^{\{1\}}(p) \equiv a(p), \qquad s^{\{2\}}(q) \equiv b(q), \qquad
+  s^{\{1,2\}}(p,q) \equiv \bot, \qquad s^{\emptyset} \equiv \exists z.\,a(z).
+\]
+So $\exists w.\,s(x,w)$ has the lower type $a(x)$, which is equivalent to its upper type under
+$\Sc$, and $\lnot[s \dots]\,\exists w.\,s(x,w)$ has the upper type $\lnot a(x)$. Both columns of
+$s$ are exactly typed although $s$ itself has no lower type but $\bot$.
+\end{example}
+
+% =====================================================================
+\section{Using lower types}\label{sec:use}
+
+\begin{corollary}\label{cor:use}
+Let $\varphi$ and $\psi$ be programs without free relation variables, and let $V$ consist of the
+variables that are free in both. If $\Sc,\Hc,\Up(\varphi) \models \Lo_V(\psi)$, then
+$\varphi$ implies $\exists\bar y.\,\psi$ in every database, for the hidden variables $\bar y$ of
+$\psi$. So $\varphi \land \exists\bar y.\,\psi$ is equivalent to $\varphi$, and
+$\varphi \land \lnot\exists\bar y.\,\psi$ is unsatisfiable. The premise is decidable.
+\end{corollary}
+\begin{proof}
+By Theorem~\ref{thm:sound}, and by \B, Proposition~1 and Theorem~4, for the last claim.
+\end{proof}
+
+The paper uses upper types to find type errors, which are programs with the type $\bot$, and to
+remove type tests that the context implies. Corollary~\ref{cor:use} extends both to conjuncts
+that are not type tests: an existence check against a table is redundant if the lower type of
+the check is implied. For a join along a foreign key this is the elimination of the join.
+Upper types that are computed with lower types also find more empty programs.
+
+\begin{example}\label{ex:use}
+Let $e$ and $f$ be as in Example~\ref{ex:joins}. The conjunct $\exists y.\,e(x,y)$ is redundant
+after $a(x)$. Under a hierarchy that entails $\forall x.(b(x) \to c(x))$, the lower type of
+$\exists y\,z.(e(x,y) \land f(y,z))$ has the typing $\{\bttc{a}{\id}{\{a\}}{\top}\}$ of $a(x)$,
+so this join is redundant after $a(x)$ as well; and the upper type of
+$a(x) \land \lnot\exists y.(e(x,y) \land c(y))$ from Example~\ref{ex:flip} has the empty typing,
+so that program is a type error. Without the hierarchy neither holds, and the paper's types
+show neither.
+\end{example}
+
+% =====================================================================
+\section{Limits}\label{sec:limits}
+
+\begin{proposition}\label{prop:noncomp}
+The set $\must$ of a quantified formula or of a disjunction is not determined by the sets
+$\must$ of its parts: there are programs with
+$\must_{\{x,y\}}(\varphi_1) = \must_{\{x,y\}}(\varphi_2)$ and
+$\must_{\{x\}}(\exists y.\,\varphi_1) \neq \must_{\{x\}}(\exists y.\,\varphi_2)$, and programs with
+$\must_{\{x\}}(\varphi_1) = \must_{\{x\}}(\varphi_2)$ and
+$\must_{\{x\}}(\varphi_1 \lor \psi) \neq \must_{\{x\}}(\varphi_2 \lor \psi)$.
+\end{proposition}
+\begin{proof}
+Let $e$ have the column types $(a,b)$, with the trivial hierarchy. For the first claim take
+$e(x,y)$ and $\bot$. For every
+database and assignment there is a database with the same abstract model in which $e(x,y)$
+fails: take two copies of every element and let $e$ relate copies with different indices only.
+So $\must(e(x,y)) = \emptyset$, while $\must(\exists y.\,e(x,y)) = \Md(a(x)) \cap \Cs$. For the
+second claim let $\varphi_1 = \exists y.(e(x,y) \land c(y))$, let $\varphi_2$ be its best lower
+type $a(x) \land \all{(\lnot b \lor c)}$, and $\psi = \exists y.(e(x,y) \land \lnot c(y))$. Then
+$\varphi_1 \lor \psi$ is equivalent to $\exists y.\,e(x,y)$, whereas $\varphi_2 \lor \psi$ must
+hold only where $\varphi_2$ or the best lower type of $\psi$ does.
+\end{proof}
+
+So a lower typing that works on type programs for the parts cannot be optimal. Indexing by $V$
+moves the problem for $\exists$ into the rule for conjunctions. The problem for $\lor$ remains.
+
+\begin{example}[a disjunction]\label{ex:disj}
+For $\varphi = \exists y.(e(x,y) \land c(y)) \lor \exists v.(e(x,v) \land \lnot c(v))$ the
+calculus returns
+$\bigl(a(x) \land \all{(\lnot b \lor c)}\bigr) \lor \bigl(a(x) \land \all{(\lnot b \lor \lnot c)}\bigr)$.
+The best lower type is $a(x)$, and the calculus returns it for the equivalent program
+$\exists y.(e(x,y) \land (c(y) \lor \lnot c(y)))$. Lower types depend on the syntax of the
+program, where the upper types of negation-free programs do not (Lemma~3 of the paper).
+\end{example}
+
+\begin{example}[a join that needs an equality]\label{ex:eq}
+For $\varphi = \exists z.(e(x,z) \land e(y,z))$ the calculus returns $\bot$. The best lower type
+is $a(x) \land x \doteq y$. Finding it means reasoning about the witness of $e(x,z)$ as a term,
+as a chase does. The negation would not profit: its best upper type
+$\lnot a(x) \lor \lnot(x \doteq y)$ is not a type program (\B, Section~1).
+\end{example}
+
+\begin{example}[a recursion through a witness]\label{ex:cutoff}
+Let $\varphi = [r(p) \equiv c(p) \lor \exists q.(e(p,q) \land r(q))]\,r(x)$: some path from $x$
+reaches a $c$. The witness term for $e(p,q)$ contains $r^{\{1\}}(q)$ under the quantifier for
+$q$, and $|_Y$ cuts it off, so the calculus returns $c(x)$. The best lower type is
+$c(x) \lor (a(x) \land \all{(\lnot b \lor c)})$. The calculus returns it once the definition is
+unfolded, as $c(x) \lor \exists u.(e(x,u) \land [r \dots]\,r(u))$: the inner $r^{\{1\}}$ is $c$,
+without recursion, and is put in place of its atom before $|_Y$ is applied. A calculus that
+iterates could do this by itself. The stages of the fixpoint of the lower relations are type
+programs without relation variables, which can be put in place of the atoms that $|_Y$ cuts off,
+and up to equivalence there are finitely many of them. The reference implementation does not do
+this.
+\end{example}
+
+\paragraph{What can be computed.}
+For negation-free programs without recursion the best lower type is computable, by a decision
+procedure for query answering and not by rules on the syntax:
+
+\begin{proposition}\label{prop:cq}
+For a positive existential program $\varphi$ the set $\must_V(\varphi)$ is computable. It does
+not change if only finite databases are admitted.
+\end{proposition}
+\begin{proof}
+Let $m = (\alpha,\varepsilon,A) \in \Cs_V$. Take a new unary predicate $Q_\beta$ for every atom
+$\beta$ and $P_K$ for every class $K$ of $\varepsilon$. Let $T_m$ consist of $\Sc$, $\Hc$,
+$\forall z.(Q_\beta(z) \leftrightarrow \beta(z))$ for every atom, $\exists z.\,Q_\beta(z)$ for
+the atoms $\beta \in A$, $\forall z.\,\lnot Q_\beta(z)$ for the other atoms,
+$\exists z.\,P_K(z)$ and $\forall z.(P_K(z) \to Q_{\alpha_K}(z))$. All of these are guarded
+formulas. Let $q$ be the sentence
+$\exists\bar x.(\bigand_{v \in V} P_{K_v}(x_v) \land \varphi)$ with every type literal of
+$\varphi$ written as a disjunction of atoms $Q_\beta(x)$; it is a union of conjunctive queries.
+Then
+$m \in \must_V(\varphi)$ iff $T_m \models q$. If $m \in \must_V(\varphi)$, choose an element of
+every $P_K$ in a model of $T_m$; the abstract model of this choice lies above $m$, so $\varphi$
+holds by Proposition~\ref{prop:must}. Conversely a database and an assignment with the abstract
+model $m$ become a model of $T_m$ when $P_K$ is the value of the variables in $K$. Entailment of
+unions of conjunctive queries by guarded theories is decidable and is the same over finite
+models~[2], and the construction in the proof of Proposition~\ref{prop:must} keeps databases
+finite.
+\end{proof}
+
+\begin{theorem}\label{thm:undec}
+Let the schema consist of a binary $e$ with the column types $(a,a)$, and let the hierarchy be
+trivial. It is undecidable whether $a(x)$ is a lower type of a negation-free program $\varphi$ with the free
+variable $x$. So $\must_{\{x\}}(\varphi)$ is not computable, and neither is
+$\may_{\{x\}}(\lnot\varphi)$.
+\end{theorem}
+\begin{proof}
+Let $M$ be a deterministic machine with two counters, the states $0,\dots,h$, the initial
+configuration $(0,0,0)$ and the halting state $h$. Write $\mathit{st}_q(x,s)$ for the formula
+that says that $s$ is reached from $x$ by $q$ steps along $e$; $\mathit{st}_0(x,s)$ is
+$x \doteq s$. Let $\mathit{pos}(x,c)$ be defined as the transitive closure of $e$, and define a
+relation $\mathit{conf}(x,c_1,c_2,s)$ by the following rules, in which the counters and the state
+are distances from $x$:
+\begin{align*}
+  \mathit{conf}(x,x,x,x) &\leftarrow a(x)\\
+  \mathit{conf}(x,c_1',c_2,s') &\leftarrow \mathit{conf}(x,c_1,c_2,s),\ \mathit{st}_q(x,s),\
+     e(c_1,c_1'),\ \mathit{st}_{q'}(x,s')\\
+  \mathit{conf}(x,x,c_2,s') &\leftarrow \mathit{conf}(x,x,c_2,s),\ \mathit{st}_q(x,s),\
+     \mathit{st}_{q'}(x,s')\\
+  \mathit{conf}(x,c_1',c_2,s') &\leftarrow \mathit{conf}(x,c_1,c_2,s),\ \mathit{st}_q(x,s),\
+     \mathit{pos}(x,c_1),\ e(c_1',c_1),\ \mathit{st}_{q''}(x,s')
+\end{align*}
+The second rule is for an instruction that increments the first counter in state $q$ and goes
+to $q'$. The last two are for an instruction that goes to $q'$ if the first counter is zero and
+otherwise decrements it and goes to $q''$. The rules for the second counter are alike. Let
+$\varphi_M = \exists c_1\,c_2\,s.(\mathit{conf}(x,c_1,c_2,s) \land \mathit{st}_h(x,s))$, written
+with definitions; it is negation-free.
+
+Let $\mathbb{Z}$ be the integers with $a$ true everywhere and $e$ the successor relation. It is a
+database. In it $\mathit{pos}(0,c)$ holds iff $c > 0$, so $\mathit{conf}(0,c_1,c_2,s)$ holds iff
+$M$ reaches the configuration $(s,c_1,c_2)$, and $\varphi_M$ holds at $0$ iff $M$ halts. Now let
+$\Ic$ be a database and $d$ an element of $a$. By~(2) every element of $a$ has a successor and
+a predecessor in $a$, so there is a map from $\mathbb{Z}$ to $\Ic$ that preserves $a$ and $e$
+and sends $0$ to $d$. Negation-free programs are preserved under such maps. So if $M$ halts,
+$\varphi_M$ holds at every element of $a$ in every database, and $a(x)$ is a lower type; if $M$
+does not halt, $\mathbb{Z}$ shows that it is not. In the first case $\must(\varphi_M)$ is
+$\Md(a(x)) \cap \Cs$. In the second it is empty, because a copy of $\mathbb{Z}$ with any atom
+below $a$ can be added to any database without a connection to the rest. The claim for $\may$
+follows by Lemma~\ref{lem:basic}(b).
+\end{proof}
+
+So no calculus computes best upper types for programs with negation. The paper says as much, by
+the undecidability of equivalence; the reduction above uses only what the exact schema itself
+provides, the unending supply of witnesses.
+
+\paragraph{Finite databases.}
+Theorem~\ref{thm:undec} is about arbitrary interpretations, which is how $\models$ is read in
+the paper. For programs with recursion it matters whether databases must be finite. With the
+schema of the theorem, every element of $a$ in a finite database reaches a cycle of $e$, because
+its successors cannot all be new. So the program that says that $x$ reaches a cycle must hold
+at every $a$ in every finite database, and it fails in $\mathbb{Z}$. By
+Proposition~\ref{prop:cq} there is no such difference for negation-free programs without
+recursion. The calculus is sound for both readings.
+
+% =====================================================================
+\section{Checks}\label{sec:checks}
+
+The calculus is implemented in the reference implementation (\texttt{two\_sided.py}), with an
+evaluator for programs and type programs in concrete databases, a generator of random databases
+that satisfy~(2), and a translation of the computed types into the type programs of the
+implementation of \B. The scripts named \texttt{addendum3\_*} print what is quoted here.
+\begin{itemize}
+\item \emph{Theorem~\ref{thm:sound}.} For 3,200 random programs with extensionals of arity two
+  and three, 1,488 of them with a negation and 2,063 with a definition, and for each of the
+  10,769 pairs of a program and a set $V$: on 30 random databases and all assignments,
+  $\varphi$ implied $\Up(\varphi)$ and $\Lo_V(\varphi)$ implied the projection of $\varphi$ to
+  $V$. The lower type was not $\bot$ for 5,493 pairs. Eleven unsound variants of the rules,
+  among them the paper's rule for negation read literally, each produced violations in the same
+  check on smaller runs. The replacement of relations by their bodies agreed with the
+  definitions in all 7,502 instances that came up in 1,500 further programs, and in a
+  hand-made instance in which a bound variable has to be renamed.
+\item \emph{Proposition~\ref{prop:exact}.} For 1,600 random column-wise programs, 821 with a
+  negation and 782 with a definition, and all 4,167 pairs of a program and a set $V$, the types
+  and the program, or its projection, agreed on every assignment in 30 databases.
+\item \emph{Examples and Proposition~\ref{prop:witness}.} The types in
+  Examples~\ref{ex:proj}--\ref{ex:cutoff} are outputs of the implementation, and their typings
+  were computed with the algorithm of \B. Each type was compared with the program on databases
+  for every set of at most four inhabited atoms that the schema admits. On all abstract models
+  that occur, 428 for one free variable, 1,950 for two, and 117 under the hierarchy of
+  Example~\ref{ex:use}, every type was sound, its typing had
+  the models of the formula, and every type that the examples call best was tight: where a
+  lower type failed, some database falsified the program, and where an upper type held, some
+  database satisfied it. The lower types that the calculus returns in
+  Examples~\ref{ex:disj}--\ref{ex:cutoff} were not tight, as stated there. The first lower type
+  of Proposition~\ref{prop:witness} was tight for eight random type propositions $t$.
+\item \emph{Cost.} For the chain of Section~\ref{sec:calc} with $k = 2, 4, \dots, 16$ atoms the
+  rules were applied $2^k - 1$ times, and the lower type had $5k - 4$ nodes.
+\item \emph{Theorem~\ref{thm:undec}.} The rules of the proof were evaluated on a segment of the
+  chain for four machines. The derived configurations were those of a direct simulation, and
+  the halting state was derived for the two machines that halt. On 3,000 random finite
+  databases with the schema of the theorem, every one of the 6,713 elements of $a$ reached a
+  cycle.
+\end{itemize}
+Tightness was tested on sampled databases, so it supports the statements about best types and
+does not prove them. Propositions~\ref{prop:may}, \ref{prop:must} and~\ref{prop:cq} and the
+undecidability in Theorem~\ref{thm:undec} rest on their proofs alone.
+
+% =====================================================================
+\section*{References}
+\begin{itemize}[leftmargin=2.4em,itemsep=0.3em]
+\item[{[A]}] The repaired containment check for Datalog type programs: algorithm, proofs and
+  complexity. Addendum to the review~[R], 20 December 2026.
+\item[{[B]}] Emptiness constraints in the containment check: universal type formulas for Datalog
+  type programs. Second addendum to the review~[R], 20 and 21 December 2026.
+\item[{[R]}] Review of ``Type Inference for Datalog with Complex Type Hierarchies'': proof check
+  and errata, 17 December 2026.
+\item[{[1]}] M.~Sch\"afer and O.~de Moor. Type inference for Datalog with complex type
+  hierarchies. In \emph{POPL 2010}, pages 145--156. ACM, 2010.
+\item[{[2]}] V.~B\'ar\'any, G.~Gottlob and M.~Otto. Querying the guarded fragment.
+  \emph{Logical Methods in Computer Science} 10(2:3), 2014.
+\end{itemize}
+
+\end{document}
