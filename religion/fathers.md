@@ -928,3 +928,10 @@
 - Chapter 39: "Those who fly from the eternal light of God, which contains in itself all good things, are themselves the cause to themselves of their inhabiting eternal darkness, destitute of all good things, having become to themselves the cause of [their consignment to] an abode of that nature."
 - Chapter 40: "The Father, therefore, who has prepared the kingdom for the righteous, into which the Son has received those worthy of it, is He who has also prepared the furnace of fire, into which these angels commissioned by the Son of man shall send those persons who deserve it, according to God's command."
 - Chapter 41: "According to nature, then---that is, according to creation, so to speak---we are all sons of God, because we have all been created by God. But with respect to obedience and doctrine we are not all the sons of God: those only are so who believe in Him and do His will."
+
+##### Book V
+
+- Preface: "[We follow] our Lord Jesus Christ, who did, through His transcendent love, become what we are, that He might bring us to be even what He is Himself."
+- Chapter 1: "He would not have been one truly possessing flesh and blood, by which He redeemed us, unless He had summed up in Himself the ancient formation of Adam."
+- Chapter 2: "We have given nothing to Him previously, nor does He desire anything from us, as if He stood in need of it; but we do stand in need of fellowship with Him."
+- Chapter 3: "Those men, therefore, set aside the power of God, and do not consider what the word declares, when they dwell upon the infirmity of the flesh, but do not take into consideration the power of Him who raises it up from the dead."
