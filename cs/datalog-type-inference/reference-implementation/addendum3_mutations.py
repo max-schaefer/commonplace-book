@@ -17,33 +17,29 @@ from addendum3_soundness import run, inlining
 SOURCE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'two_sided.py')).read()
 
 VARIANTS = [
-    ("(L3) with two visible columns: the conjunction of their column types",
+    ("(L3), an extensional with two visible columns: the conjunction of their column types",
      "            return ('ex', z, ('lit', z, S[f[1]][0]))\n        return BOT\n",
      "            return ('ex', z, ('lit', z, S[f[1]][0]))\n"
-     "        return conj_all(('lit', args[i], S[f[1]][i]) for i in vis)\n"),
-    ("(L3) with repeated arguments: typed like distinct ones",
-     "        if len(set(args)) < len(args): return BOT\n        vis = ",
-     "        vis = "),
-    ("(L4): the projection to one column taken from the other column",
-     "            return ('rel', (f[1], W), tuple(args[i] for i in W))\n",
-     "            W2 = tuple(sorted(len(args) - 1 - i for i in W))\n"
-     "            return ('rel', (f[1], W2), tuple(args[i] for i in W))\n"),
-    ("(L4): the projection to no column taken as true",
-     "            return ('rel', (f[1], W), tuple(args[i] for i in W))\n",
-     "            if not W: return TOP\n"
-     "            return ('rel', (f[1], W), tuple(args[i] for i in W))\n"),
-    ("(L7): shared hidden variables are not made visible",
-     "        res = exists(Z, conj_all(lower(c, V | Z, S, memo) for c in cs))\n",
+     "        return conj_all(('lit', args[i], S[f[1]][i]) for i in W)\n"),
+    ("(L3), a relation variable: the lower relation of the mirrored columns",
+     "        if k == 'rel': return ('rel', (f[1], W), tuple(args[i] for i in W))\n",
+     "        if k == 'rel':\n"
+     "            return ('rel', (f[1], tuple(sorted(len(args) - 1 - i for i in W))), tuple(args[i] for i in W))\n"),
+    ("(L3), a relation variable with no visible column: true",
+     "        if k == 'rel': return ('rel', (f[1], W), tuple(args[i] for i in W))\n",
+     "        if k == 'rel': return TOP if not W else ('rel', (f[1], W), tuple(args[i] for i in W))\n"),
+    ("(L6): shared hidden variables are not made visible",
+     "        res = exists(Z, conj_all(lower(c, V | Z, S, memo) for c in cs))            # (L6)\n",
      "        res = conj_all(lower(c, V, S, memo) for c in cs)\n"),
-    ("(L7): the witness is quantified existentially",
+    ("(W): the witness is quantified existentially",
      "                    if y != x: body = disj(('lit', y, ttc.W.neg(types[l])), body)\n"
      "                term = conj(('lit', x, types[j]), forall(Y, body))\n",
      "                    if y != x: body = conj(('lit', y, types[l]), body)\n"
      "                term = conj(('lit', x, types[j]), exists(Y, body))\n"),
-    ("(L7): a witness term also when another argument is visible",
+    ("(W): a witness term also when another argument is visible",
      "                if any(y in V for y in args if y != x): continue\n",
      ""),
-    ("(L7): the other conjuncts typed with the witnesses hidden",
+    ("(W): the other conjuncts typed with the witnesses hidden",
      "                body = only_typed(lower(rest, V | set(args), S, memo), set(Y))\n",
      "                body = only_typed(lower(rest, V | {x}, S, memo), set(Y))\n"),
     ("U(not chi): the negated upper type of chi, as in the paper's rule read literally",
@@ -52,9 +48,13 @@ VARIANTS = [
     ("U(not chi): equalities of the lower type replaced by 'true'",
      "neg(replace_eq(lower(f[1], fv(f[1]), S), BOT))",
      "neg(replace_eq(lower(f[1], fv(f[1]), S), TOP))"),
-    ("(L8): equalities of the upper type replaced by 'false'",
+    ("(L7): equalities of the upper type replaced by 'false'",
      "neg(replace_eq(upper(f[1], S), TOP))",
      "neg(replace_eq(upper(f[1], S), BOT))"),
+    ("one-point rule: the equality is dropped and nothing is substituted",
+     "            rest = (rename(c, {y: z}) for c in cs[:i] + cs[i + 1:])\n"
+     "            f = conj_all(TOP if (c[0] == 'eq' and c[1] == c[2]) else c for c in rest)\n",
+     "            f = exists([y], conj_all(cs[:i] + cs[i + 1:]))\n"),
 ]
 
 REPLACEMENT = ("a body put under a quantifier for one of its variable names, without renaming",

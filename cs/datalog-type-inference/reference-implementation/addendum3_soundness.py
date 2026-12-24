@@ -3,8 +3,10 @@
 (1) Random programs over the extensionals e, f (binary) and g (ternary), with type literals,
 equalities, conjunction, disjunction, existential quantifiers, negation of subformulas without
 free relation variables, and definitions of unary and binary relations, which may be recursive.
-For every program phi, every set V of its free variables and every database of a pool of random
-databases that satisfy the exact-fit schema:
+The generator repeats arguments in atoms, and `distinct` brings every program into the normal
+form with pairwise distinct arguments; the two forms are compared as well.  For every program
+phi, every set V of its free variables and every database of a pool of random databases that
+satisfy the exact-fit schema:
 
     phi implies its upper type U(phi) under every assignment, and
     the lower type L_V(phi) implies 'exists (the free variables outside V). phi'.
@@ -18,15 +20,16 @@ can land under a quantifier that binds one of its own variable names, and a boun
 then be renamed.  Random programs seldom need that, so the first case is a hand-made instance.
 
 Expected: (1) 3,200 programs in three runs, of which 1,488 contain a negation and 2,063 a
-definition; 10,769 pairs of a program and a set V, of which 5,493 have a lower type other than
-'false'; no violation.  (2) the hand-made case keeps its truth value; 7,502 replacements in
-1,500 programs, none of which differs from its definition.
+definition, and 2,620 are generated with a repeated argument; the normal form never differs
+from the program as generated; 10,769 pairs of a program and a set V, of which 5,493 have a
+lower type other than 'false'; no violation.  (2) the hand-made case keeps its truth value;
+7,499 replacements in 1,500 programs, none of which differs from its definition.
 """
 import random, itertools, time
 import ttc
 from ttc import World
 import two_sided
-from two_sided import holds, projection_holds, fv, random_database, satisfies_schema, BOT
+from two_sided import holds, projection_holds, fv, distinct, random_database, satisfies_schema, BOT
 
 def program(rnd, depth, scope, rels, names, S, props):
     """A random program.  scope: the element variables that may occur free; rels: the relation
@@ -84,12 +87,15 @@ def run(nprog, ndb, seed, depth=4, definitions=False, calc=two_sided):
     """Part (1) for nprog programs and ndb databases, with the calculus of the module calc."""
     rnd = random.Random(seed); S, props, dbs = setting(rnd, ndb)
     names = itertools.count()
-    n = dict(programs=0, negation=0, definition=0, pairs=0, nontrivial=0, bad_upper=0, bad_lower=0)
+    n = dict(programs=0, negation=0, definition=0, repeated=0, pairs=0, nontrivial=0,
+             bad_normal=0, bad_upper=0, bad_lower=0)
     while n['programs'] < nprog:
-        phi = (with_definition(rnd, depth, names, S, props) if definitions
-               else program(rnd, depth, ['x', 'y'], {}, names, S, props))
-        if not contains(phi, 'ext'): continue
+        written = (with_definition(rnd, depth, names, S, props) if definitions
+                   else program(rnd, depth, ['x', 'y'], {}, names, S, props))
+        if not contains(written, 'ext'): continue
+        phi = distinct(written)
         n['programs'] += 1; n['negation'] += contains(phi, 'not'); n['definition'] += contains(phi, 'def')
+        n['repeated'] += phi != written
         free = sorted(fv(phi)); up = calc.upper(phi, S)
         lows = []
         for k in range(len(free) + 1):
@@ -98,8 +104,9 @@ def run(nprog, ndb, seed, depth=4, definitions=False, calc=two_sided):
         for db in dbs:
             D = range(len(db[0]))
             for t in itertools.product(D, repeat=len(free)):
-                s = dict(zip(free, t))
-                if holds(phi, db, s) and not holds(up, db, s): n['bad_upper'] += 1
+                s = dict(zip(free, t)); truth = holds(phi, db, s)
+                if truth != holds(written, db, s): n['bad_normal'] += 1
+                if truth and not holds(up, db, s): n['bad_upper'] += 1
             for V, lo in lows:
                 if lo == BOT: continue
                 for t in itertools.product(D, repeat=len(V)):
@@ -108,10 +115,11 @@ def run(nprog, ndb, seed, depth=4, definitions=False, calc=two_sided):
     return n
 
 def report(n, ndb):
-    print(f"  {n['programs']} programs ({n['negation']} with a negation, {n['definition']} with a definition), "
-          f"{ndb} databases; {n['pairs']} pairs of a program and a set V, lower type not 'false' for "
-          f"{n['nontrivial']}; violations of 'phi implies U(phi)': {n['bad_upper']}, "
-          f"of 'L_V(phi) implies the projection': {n['bad_lower']}", flush=True)
+    print(f"  {n['programs']} programs ({n['negation']} with a negation, {n['definition']} with a definition, "
+          f"{n['repeated']} with a repeated argument as generated), {ndb} databases; {n['pairs']} pairs of a "
+          f"program and a set V, lower type not 'false' for {n['nontrivial']}; assignments on which the normal "
+          f"form differs from the program as generated: {n['bad_normal']}; violations of 'phi implies U(phi)': "
+          f"{n['bad_upper']}, of 'L_V(phi) implies the projection': {n['bad_lower']}", flush=True)
 
 def captured_case(calc=two_sided):
     """[r(p) == all z. (~b(z) | a(z) | c(p))] exists z. (b(z) & r(z)), where the body is put under
@@ -140,7 +148,7 @@ def inlining(nprog, ndb, seed, depth=4, calc=two_sided):
     try:
         names = itertools.count(); progs = 0
         while progs < nprog:
-            phi = with_definition(rnd, depth, names, S, props)
+            phi = distinct(with_definition(rnd, depth, names, S, props))
             if not contains(phi, 'ext'): continue
             progs += 1; free = sorted(fv(phi)); calc.upper(phi, S)
             for k in range(len(free) + 1):

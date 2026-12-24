@@ -34,17 +34,18 @@ is exactly its type.
 | `bounded_typing_ops.py` | `inst`, `forget`, projection, meet and join on bounded typings, the typing of an emptiness atom, and the complement of a typing. |
 | `type_programs.py` | Type programs with emptiness atoms and negation, as nested tuples. The typing algorithm of Section 4 of the second addendum, that is, Algorithm 3 of the addendum with its two new cases, and the direct evaluation of a program in a concrete interpretation. |
 | `bounded_randgen.py` | Random bounded TTCs. |
-| `two_sided.py` | The calculus of the third addendum (Definition 2): the upper type and the lower types of a Datalog program, as type formulas with universal quantifiers and simultaneous definitions. Evaluation of programs and of type formulas in a concrete database, random databases that satisfy the exact-fit schema, and the abstract model of an assignment. A translation of type formulas into the programs of `type_programs.py`, which gives their typings and decides entailment under the schema. |
+| `two_sided.py` | The calculus of the third addendum (Definitions 2 to 4): the upper type and the lower types of a Datalog program, as type formulas with universal quantifiers and simultaneous definitions. Programs are in the normal form with pairwise distinct arguments in every atom, which `distinct` produces. The witness rule for joins can be switched off with `WITNESS = False`. Evaluation of programs and of type formulas in a concrete database, random databases that satisfy the exact-fit schema, and the abstract model of an assignment. A translation of type formulas into the programs of `type_programs.py`, which gives their typings and decides entailment under the schema. |
 
 `type_programs.py` handles one relation variable in scope at a time: a
 definition inside the scope of another one hides it. The examples of the
 addendum still apply the operations of Algorithm 3 by hand. The translation in
 `two_sided.py` inherits the limit: a type with several lower relations in
-scope can be evaluated in a database, but its typing is not computed. The
-lower type of a conjunction is computed as the definition says, with the
-results shared between the recursive calls. This is exponential in the number
-of atoms of a join: a chain of 14 atoms takes a second and a chain of 18 half
-a minute. Not implemented: several relation variables in scope at once in the
+scope can be evaluated in a database, but its typing is not computed. With
+the witness rule, the lower type of a conjunction is computed as the
+definition says, with the results shared between the recursive calls. This is
+exponential in the number of atoms of a join: a chain of 14 atoms takes a
+second and a chain of 18 half a minute. Without the witness rule a conjunction
+is typed once. Not implemented: several relation variables in scope at once in the
 typing algorithm, the iteration that the third addendum sketches in Example 9,
 and BDDs.
 
@@ -120,11 +121,11 @@ the schema of Theorem 2 instead.
 
 | Script | Statement | Result | Time |
 | --- | --- | --- | --- |
-| `addendum3_soundness.py` | Theorem 1 | For 3,200 random programs, 1,488 of them with a negation and 2,063 with a definition, and each of the 10,769 pairs of a program and a set V of its free variables: on 30 random databases and all assignments, the program implies its upper type and the lower type on V implies the projection of the program to V. The lower type is not `false` for 5,493 pairs. Replacing a relation without recursion by its body agrees with the definition in 7,502 instances from 1,500 further programs, and in a hand-made instance in which a bound variable has to be renamed. | 35 s |
-| `addendum3_mutations.py` | Theorem 1 | Eleven unsound variants of the rules, among them the paper's rule for negation read literally, each produce violations in the check above, on 700 programs and 12 databases. A replacement without renaming changes the truth value of the hand-made instance; the random programs do not notice it. | 40 s |
-| `addendum3_exact_fragment.py` | Proposition 3 | For 1,600 random programs that use their extensionals one column at a time, 821 with a negation and 782 with a definition, and all 4,167 pairs of a program and a set V, the types and the program, or its projection, agree on every assignment in 30 databases. | 1 min |
+| `addendum3_soundness.py` | Theorem 1 | For 3,200 random programs, 1,488 of them with a negation and 2,063 with a definition, and each of the 10,769 pairs of a program and a set V of its free variables: on 30 random databases and all assignments, the program implies its upper type and the lower type on V implies the projection of the program to V. The lower type is not `false` for 5,493 pairs. The generator repeats arguments in atoms, in 2,620 of the programs, and the normal form with distinct arguments agrees with the program as generated on every assignment. Replacing a relation without recursion by its body agrees with the definition in 7,499 instances from 1,500 further programs, and in a hand-made instance in which a bound variable has to be renamed. | 1 min |
+| `addendum3_mutations.py` | Theorem 1 | Eleven unsound variants of the rules and of the one-point rule, among them the paper's rule for negation read literally, each produce violations in the check above, on 700 programs and 12 databases. A replacement without renaming changes the truth value of the hand-made instance; the random programs do not notice it. | 40 s |
+| `addendum3_exact_fragment.py` | Proposition 3 | For 1,600 random programs that use their extensionals one column at a time, 821 with a negation and 782 with a definition, and all 4,167 pairs of a program and a set V, the types and the program, or its projection, agree on every assignment in 30 databases. For the first 800 programs they also agree without the witness rule. | 1.5 min |
 | `addendum3_examples.py` | Examples 1–9, Propositions 4 and 5 | The types that the calculus returns in the examples, and their typings. On databases for every set of at most four inhabited atoms that the schema admits, every type is sound and its typing has the models of the formula. Every type that the document calls best is tight on all abstract models that occur: 428 for one free variable, 1,950 for two, 117 under the hierarchy of Example 6. The lower types that the calculus returns in Examples 7 to 9 are not tight, as the document says, and the best ones stated there are. The first lower type of Proposition 4 is tight for eight random type propositions. | 1 min |
-| `addendum3_cost.py` | Section 3, cost | For the chain of k joins `e(x,y1) & e(y1,y2) & ...` with only x visible, the rules are applied 2^k − 1 times for k = 2, 4, ..., 16, and the lower type has 5k − 4 nodes. | 6 s |
+| `addendum3_cost.py` | Section 3, cost | For the chain of k joins `e(x,y1) & e(y1,y2) & ...` with only x visible, the rules are applied 2^k − 1 times for k = 2, 4, ..., 16, and the lower type has 5k − 4 nodes. Without the witness rule they are applied k + 1 times, and the lower type is `false`. | 6 s |
 | `addendum3_recursion_limits.py` | Theorem 2 | The rules of the proof, evaluated on a segment of the chain for four counter machines, derive exactly the configurations of a direct simulation, and the halting state for the two machines that halt. In 3,000 random finite databases with the schema of the theorem, each of the 6,713 elements of `a` reaches a cycle. | 2 s |
 
 The random tests are seeded, so repeated runs print the same numbers. Python

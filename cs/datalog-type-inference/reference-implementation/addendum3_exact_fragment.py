@@ -1,22 +1,27 @@
 """Proposition 3 of the third addendum: programs that use the extensionals one column at a time
 are typed exactly.
 
-Random programs in which every extensional atom has pairwise distinct arguments that are all
-existentially quantified at the atom, except at most one, and in which no equality occurs under
-a negation.  Otherwise the programs are as in addendum3_soundness.py, with negation and with
-definitions that may be recursive.  For every program phi, every set V of its free variables and
-every database of a pool of random databases that satisfy the exact-fit schema:
+Random programs in which the arguments of every extensional atom are all existentially
+quantified at the atom, except at most one, and in which no equality is written under a
+negation.  Atoms of relation variables may repeat an argument, also under a negation; the
+normal form writes that as 'exists y. (... & x = y)', which the one-point rule removes again.
+Otherwise the programs are as in addendum3_soundness.py, with negation and with definitions
+that may be recursive.  For every program phi, every set V of its free variables and every
+database of a pool of random databases that satisfy the exact-fit schema:
 
     phi and its upper type U(phi) hold under the same assignments, and
     the lower type L_V(phi) and 'exists (the free variables outside V). phi' do.
 
+The third run repeats the first without the witness rule (W), which Proposition 3 does not need.
+
 Expected: 1,600 programs in two runs, of which 821 contain a negation and 782 a definition;
-4,167 pairs of a program and a set V; no difference.
+4,167 pairs of a program and a set V; no difference, and none without the witness rule.
 """
 import random, itertools, time
 import ttc
 from ttc import World
-from two_sided import lower, upper, holds, projection_holds, fv, random_database, satisfies_schema
+import two_sided
+from two_sided import lower, upper, holds, projection_holds, fv, distinct, random_database, satisfies_schema
 from addendum3_soundness import contains
 
 def program(rnd, depth, scope, rels, names, S, props, eq_ok=True):
@@ -48,7 +53,8 @@ def program(rnd, depth, scope, rels, names, S, props, eq_ok=True):
     body = sub(list(params), {**rels, q: arity}, eq_ok)
     return ('def', q, params, body, sub(scope, {**rels, q: arity}, eq_ok))
 
-def run(nprog, ndb, seed, depth=4):
+def run(nprog, ndb, seed, depth=4, witness=True):
+    two_sided.WITNESS = witness
     ttc.W = World(['a', 'b', 'c']); W = ttc.W; a, b, c = (W.sym[k] for k in 'abc')
     S = {'e': (a, b), 'f': (c, a), 'g': (b, c, a)}
     props = [a, b, c, W.neg(a), W.neg(b), W.neg(c)]
@@ -60,7 +66,7 @@ def run(nprog, ndb, seed, depth=4):
     names = itertools.count()
     progs = with_not = with_def = pairs = diff_upper = diff_lower = 0
     while progs < nprog:
-        phi = program(rnd, depth, ['x', 'y'], {}, names, S, props)
+        phi = distinct(program(rnd, depth, ['x', 'y'], {}, names, S, props))
         if not contains(phi, 'ext'): continue
         progs += 1; with_not += contains(phi, 'not'); with_def += contains(phi, 'def')
         free = sorted(fv(phi)); up = upper(phi, S)
@@ -75,7 +81,9 @@ def run(nprog, ndb, seed, depth=4):
                 for t in itertools.product(D, repeat=len(V)):
                     s = dict(zip(V, t))
                     diff_lower += holds(lo, db, s) != projection_holds(phi, V, db, s)
-    print(f"  {progs} programs ({with_not} with a negation, {with_def} with a definition), {ndb} databases; "
+    two_sided.WITNESS = True
+    print(f"  {'' if witness else 'without the witness rule: '}"
+          f"{progs} programs ({with_not} with a negation, {with_def} with a definition), {ndb} databases; "
           f"{pairs} pairs of a program and a set V; assignments on which phi and U(phi) differ: {diff_upper}, "
           f"on which L_V(phi) and the projection differ: {diff_lower}", flush=True)
 
@@ -83,4 +91,5 @@ if __name__ == "__main__":
     t0 = time.time()
     run(800, 30, 1)
     run(800, 30, 2)
+    run(800, 30, 1, witness=False)
     print(f"({time.time() - t0:.0f}s)")

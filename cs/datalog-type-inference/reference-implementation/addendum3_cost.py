@@ -1,12 +1,14 @@
 """The cost remark in Section 3 of the third addendum: the lower type of a chain of joins.
 
 For the chain  e(x,y1) & e(y1,y2) & ... & e(y(k-1),yk)  with only x visible, the script counts
-how often the rules (L1) to (L9) are applied when the lower types of repeated subformulas are
-shared between the recursive calls, as `two_sided.lower` does, and the number of nodes of the
-lower type that comes out.  The schema is S(e) = (a, b).
+how often the rules of the calculus are applied when the lower types of repeated subformulas
+are shared between the recursive calls, as `two_sided.lower` does, and the number of nodes of
+the lower type that comes out.  It does so with the witness rule (W) and without it.  The
+schema is S(e) = (a, b).
 
-Expected: for k = 2, 4, ..., 16 the rules are applied 2^k - 1 times, and the lower type has
-5k - 4 nodes.
+Expected: for k = 2, 4, ..., 16 the rules are applied 2^k - 1 times with the witness rule, and
+the lower type has 5k - 4 nodes; without it they are applied k + 1 times, and the lower type is
+'false'.
 """
 import time
 import ttc
@@ -33,6 +35,10 @@ if __name__ == "__main__":
     two_sided.lower_rules = counting
     print(f"k = 3: {show(two_sided.lower(chain(3), {'x'}, S), namer())}")
     for k in range(2, 17, 2):
-        applied[0] = 0; t0 = time.time(); lo = two_sided.lower(chain(k), {'x'}, S)
-        print(f"  k = {k}: {applied[0]} rule applications, 2^k - 1 = {2 ** k - 1}; "
-              f"{nodes(lo)} nodes, 5k - 4 = {5 * k - 4}  ({time.time() - t0:.1f}s)", flush=True)
+        applied[0] = 0; t0 = time.time(); lo = two_sided.lower(chain(k), {'x'}, S); with_w = applied[0]
+        two_sided.WITNESS = False
+        applied[0] = 0; base = two_sided.lower(chain(k), {'x'}, S)
+        two_sided.WITNESS = True
+        print(f"  k = {k}: {with_w} rule applications, 2^k - 1 = {2 ** k - 1}; {nodes(lo)} nodes, "
+              f"5k - 4 = {5 * k - 4}; without the witness rule {applied[0]} applications, "
+              f"lower type {show(base, namer())}  ({time.time() - t0:.1f}s)", flush=True)

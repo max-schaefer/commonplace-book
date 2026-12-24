@@ -27,7 +27,7 @@ import ttc
 from ttc import World
 from bounded import bshow, bsatisfies
 from pretty import namer
-from two_sided import (lower, upper, holds, projection_holds, fv, random_database, abstract, show,
+from two_sided import (lower, upper, holds, projection_holds, fv, distinct, random_database, abstract, show,
                        typing_of, entails, schema_formula, conj, disj, BOT)
 
 def pool(S, rnd, per_set=40):
@@ -107,7 +107,7 @@ if __name__ == "__main__":
     example("~ex y. e(x,y)", ('not', p1), {'x'}, S, dbs, nm)
 
     print("Example 2: the counterexample of the review")
-    p2 = ('not', ('def', 'r', ('p',), E('p', 'p'), ('rel', 'r', ('x',))))
+    p2 = distinct(('not', ('def', 'r', ('p',), E('p', 'p'), ('rel', 'r', ('x',)))))
     example("~[r(p) == e(p,p)] r(x)", p2, {'x'}, S, dbs, nm)
     stated("~(a & b)(x) of the paper's rule, read literally", p2, {'x'}, lit('x', W.neg(a & b)), 'upper', dbs, S)
     example("~[r(p) == ex q. e(p,q)] r(x)", ('not', ('def', 'r', ('p',), ('ex', 'q', E('p', 'q')), ('rel', 'r', ('x',)))),

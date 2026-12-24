@@ -19,9 +19,16 @@ and the type formulas that the calculus returns use, in place of 'ext',
     ('all', y, f)                 for all y. f, where y occurs in f only in type literals
     ('defs', table, rest)         simultaneous definitions; table is a tuple of (name, params, body)
 
-Bound variables are assumed to have names of their own: no name is bound twice in a program and
-no bound name is also free.  In the types, a lower or upper relation whose body contains no
-relation variable is replaced by that body (see `define`); the rest of a definition is kept.
+Programs are in the normal form of the addendum.  Bound variables have names of their own: no
+name is bound twice in a program and no bound name is also free.  The arguments of an atom are
+pairwise distinct; `distinct` brings a program into this form, by writing a repeated argument
+as a new variable with an equality.
+
+Two simplifications are part of the calculus, because they decide what is lost where equalities
+and relation atoms have to be given up.  The one-point rule replaces 'exists y. (g & y = z)' by
+g with z for y (see `exists`).  A lower or upper relation whose body contains no relation
+variable is replaced by that body (see `define`).  The witness rule (W) for joins is optional:
+with WITNESS = False the calculus is still sound, and it goes through a conjunction once.
 
 A schema is a dict from extensional names to the tuple of their column types (bit masks).  A
 database is a triple (atoms, rels, cache): atoms[d] is the index of the atom of element d in
@@ -60,8 +67,16 @@ def conj_all(fs):
     return r
 
 def exists(ys, f):
+    """exists ys. f, with the one-point rule: 'exists y. (g & y = z)' is g with z for y."""
     for y in sorted(ys):
-        if f not in (TOP, BOT): f = ('ex', y, f)
+        if f in (TOP, BOT): continue
+        cs = conjuncts(f)
+        i = next((i for i, c in enumerate(cs) if c[0] == 'eq' and y in c[1:] and c[1] != c[2]), None)
+        if i is None: f = ('ex', y, f)
+        else:
+            z = cs[i][2] if cs[i][1] == y else cs[i][1]
+            rest = (rename(c, {y: z}) for c in cs[:i] + cs[i + 1:])
+            f = conj_all(TOP if (c[0] == 'eq' and c[1] == c[2]) else c for c in rest)
     return f
 
 def forall(ys, f):
@@ -139,6 +154,34 @@ def define(table, rest):
     if len(table) == 1: return ('def',) + table[0] + (rest,)
     return ('defs', table, rest)
 
+def arguments(f):
+    """The arguments of the atom f.  They must be pairwise distinct."""
+    if len(set(f[2])) < len(f[2]): raise ValueError(f"repeated argument in {f}: apply distinct() first")
+    return f[2]
+
+def distinct(f, taken=None):
+    """The program f with pairwise distinct arguments in every atom: a repeated argument x
+    becomes a new variable x' with the conjunct x = x', under a quantifier for x'."""
+    if taken is None: taken = variables(f)
+    k = f[0]
+    if k in ('ext', 'rel'):
+        args = []; new = []
+        for a in f[2]:
+            if a in args:
+                z = a + "'"
+                while z in taken: z += "'"
+                taken.add(z); new.append((a, z)); a = z
+            args.append(a)
+        g = (k, f[1], tuple(args))
+        for a, z in new: g = ('and', g, ('eq', a, z))
+        for a, z in new: g = ('ex', z, g)
+        return g
+    if k in ('and', 'or'): return (k, distinct(f[1], taken), distinct(f[2], taken))
+    if k == 'ex': return ('ex', f[1], distinct(f[2], taken))
+    if k == 'not': return ('not', distinct(f[1], taken))
+    if k == 'def': return ('def', f[1], f[2], distinct(f[3], taken), distinct(f[4], taken))
+    return f
+
 def fv(f):
     """The free element variables of f."""
     k = f[0]
@@ -196,13 +239,15 @@ def in_relation_atom(f, ys):
 
 # ---------- the calculus ----------
 
+WITNESS = True          # apply the witness rule (W); the calculus is sound without it
+
 def upper(f, S):
     """The upper type U(f): the type of the paper, except that a negation is typed by the
-    negated lower type of its body."""
+    negated lower type of its body.  The upper relation of r is named (r, 'U')."""
     k = f[0]
     if k in ('true', 'false', 'lit', 'eq'): return f
-    if k == 'ext': return conj_all(('lit', x, S[f[1]][i]) for i, x in enumerate(f[2]))
-    if k == 'rel': return ('rel', (f[1], 'U'), f[2])
+    if k == 'ext': return conj_all(('lit', x, S[f[1]][i]) for i, x in enumerate(arguments(f)))
+    if k == 'rel': return ('rel', (f[1], 'U'), arguments(f))
     if k == 'and': return conj(upper(f[1], S), upper(f[2], S))
     if k == 'or': return disj(upper(f[1], S), upper(f[2], S))
     if k == 'ex': return exists([f[1]], upper(f[2], S))
@@ -211,48 +256,43 @@ def upper(f, S):
     raise ValueError(k)
 
 def lower(f, V, S, memo=None):
-    """The lower type L_V(f): a type formula over the variables in V that implies
+    """The lower type L_V(f): a type formula over the variables in V that implies the closure
     'exists (the other free variables of f). f' in every database that satisfies the schema.
-    memo holds the lower types found so far.  The recursive calls share it, because the witness
-    rule asks for the same conjunctions again and again."""
+    Variables of V that are not free in f are ignored.  memo holds the lower types found so far.
+    The recursive calls share it, because the witness rule asks for the same conjunctions again
+    and again."""
     V = frozenset(V) & fv(f)
     if memo is None: memo = {}
     if (f, V) not in memo: memo[f, V] = lower_rules(f, V, S, memo)
     return memo[f, V]
 
 def lower_rules(f, V, S, memo):
-    """The rules (L1) to (L9) for L_V(f), with V a set of free variables of f."""
+    """The rules (L1) to (L8) and (W) for L_V(f), with V a set of free variables of f.  The
+    lower relation of r for the columns W, a tuple of positions counted from 0, is named (r, W)."""
     k = f[0]
     if k in ('true', 'false'): return f
-    if k == 'lit': return f if f[1] in V else exists([f[1]], f)
-    if k == 'eq': return f if (f[1] in V and f[2] in V and f[1] != f[2]) else TOP
-    if k == 'ext':
-        args = f[2]
-        if len(set(args)) < len(args): return BOT
-        vis = [i for i, x in enumerate(args) if x in V]
-        if len(vis) == 1: return ('lit', args[vis[0]], S[f[1]][vis[0]])
-        if len(vis) == 0:
+    if k == 'lit': return f if f[1] in V else exists([f[1]], f)                    # (L1)
+    if k == 'eq': return f if (f[1] in V and f[2] in V and f[1] != f[2]) else TOP  # (L2)
+    if k in ('ext', 'rel'):                    # (L3): the lower relation for the visible columns
+        args = arguments(f); W = tuple(i for i, x in enumerate(args) if x in V)
+        if k == 'rel': return ('rel', (f[1], W), tuple(args[i] for i in W))
+        if len(W) == 1: return ('lit', args[W[0]], S[f[1]][W[0]])
+        if len(W) == 0:
             z = f"_{next(_fresh)}"
             return ('ex', z, ('lit', z, S[f[1]][0]))
         return BOT
-    if k == 'rel':
-        args = f[2]
-        if len(set(args)) == len(args):
-            W = tuple(i for i, x in enumerate(args) if x in V)
-            return ('rel', (f[1], W), tuple(args[i] for i in W))
-        return exists(set(args) - V, ('rel', (f[1], tuple(range(len(args)))), args))
-    if k == 'or': return disj(lower(f[1], V, S, memo), lower(f[2], V, S, memo))
-    if k == 'ex': return lower(f[2], V, S, memo)
+    if k == 'or': return disj(lower(f[1], V, S, memo), lower(f[2], V, S, memo))    # (L4)
+    if k == 'ex': return lower(f[2], V, S, memo)                                   # (L5)
     if k == 'and':
         cs = conjuncts(f)
         seen = {}
         for c in cs:
             for v in fv(c): seen[v] = seen.get(v, 0) + 1
         Z = {v for v, cnt in seen.items() if cnt > 1 and v not in V}
-        res = exists(Z, conj_all(lower(c, V | Z, S, memo) for c in cs))
-        for i, c in enumerate(cs):                              # the witness rule
-            if c[0] != 'ext' or len(set(c[2])) < len(c[2]): continue
-            args = c[2]; types = S[c[1]]
+        res = exists(Z, conj_all(lower(c, V | Z, S, memo) for c in cs))            # (L6)
+        for i, c in enumerate(cs if WITNESS else ()):                              # (W)
+            if c[0] != 'ext': continue
+            args = arguments(c); types = S[c[1]]
             rest = conj_all(cs[:i] + cs[i + 1:])
             for j, x in enumerate(args):
                 if any(y in V for y in args if y != x): continue
@@ -264,8 +304,8 @@ def lower_rules(f, V, S, memo):
                 term = conj(('lit', x, types[j]), forall(Y, body))
                 res = disj(res, term if x in V else exists([x], term))
         return res
-    if k == 'not': return exists(fv(f[1]) - V, neg(replace_eq(upper(f[1], S), TOP)))
-    if k == 'def':
+    if k == 'not': return exists(fv(f[1]) - V, neg(replace_eq(upper(f[1], S), TOP)))  # (L7)
+    if k == 'def':                                                                 # (L8)
         r, params, body, rest = f[1:]
         table = []
         for size in range(len(params) + 1):

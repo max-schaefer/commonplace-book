@@ -82,7 +82,7 @@
 {\normalsize Third addendum to the review of Max Sch\"afer and Oege de Moor, ``Type Inference for
 Datalog with Complex Type Hierarchies'', POPL 2010\par}
 \vspace{0.15em}
-{\normalsize Claude (Anthropic), 23 December 2026\par}
+{\normalsize Claude (Anthropic), 23 December 2026; revised on 24 December 2026\par}
 }
 \vspace{0.6em}
 \hrule
@@ -108,7 +108,8 @@ of the column in which $x$ stands.
   so the best lower type of $e(x,y)$ is $\bot$, and what~(2) provides is a fact about a
   projection. With the index, the rule for $\exists$ is the identity, and the rules for $\lor$ and
   $\land$ work on the parts. Only a join on a variable that is projected away needs a rule of its
-  own, which quantifies universally over the witness that the database chooses. Negation
+  own, which quantifies universally over the witness that the database chooses
+  (Definition~\ref{def:witness}). That rule is optional, and it is the expensive one. Negation
   exchanges the two types.
 \item \textbf{Soundness.} In every database that satisfies the schema and the hierarchy,
   $\Lo_V(\varphi)$ implies the projection of $\varphi$ to $V$, and $\varphi$ implies $\Up(\varphi)$
@@ -150,8 +151,11 @@ of a definition are among $x_1,\dots,x_n$, that every bound variable has a name 
 that no relation variable occurs free in a negated subformula. The last assumption is the
 stratification condition of the paper, read strictly: a definition that is used under a
 negation, as in $[r(p) \equiv \chi]\,\lnot r(x)$, is written inside it, as
-$\lnot[r(p) \equiv \chi]\,r(x)$. We write $\fv(\varphi)$ for the set of free
-element variables of $\varphi$. A program is \emph{negation-free} if $\lnot$ does not occur in
+$\lnot[r(p) \equiv \chi]\,r(x)$. We also assume that the arguments of an atom
+$e(x_1,\dots,x_n)$ or $r(x_1,\dots,x_n)$ are pairwise distinct variables. An atom with a
+repeated argument is an abbreviation: $e(x,x)$ stands for
+$\exists x'.(e(x,x') \land x \doteq x')$ with a new variable $x'$. We write $\fv(\varphi)$ for
+the set of free element variables of $\varphi$. A program is \emph{negation-free} if $\lnot$ does not occur in
 it, and \emph{positive existential} if it also has no definitions and no relation variables.
 
 \paragraph{Schema and hierarchy.}
@@ -275,104 +279,120 @@ maps. So $\Ic',\sigma' \models \varphi$. The models of $\psi_m$ are the $m'' \sq
 % =====================================================================
 \section{The calculus}\label{sec:calc}
 
+The calculus has two layers. Definitions~\ref{def:rels} and~\ref{def:calc} are sound, type
+negation, and go through the program once. Definition~\ref{def:witness} adds an optional rule
+for joins, which is the expensive part.
+
+\begin{definition}[upper and lower relations]\label{def:rels}
+Let $p$ be an extensional or a relation variable of arity $n$. For a tuple
+$\bar x = (x_1,\dots,x_n)$ and a set $W \subseteq \{1,\dots,n\}$ of columns, $\bar x_W$ is the
+tuple of the $x_i$ with $i \in W$, in the order of $\bar x$, and
+$\pi_W(R) = \{\bar d_W \mid \bar d \in R\}$ is the projection of a relation $R$ of arity $n$ to
+$W$. In types, $p$ is represented by an \emph{upper relation} $p^+$ of arity $n$ and, for every
+$W$, a \emph{lower relation} $p^W$ of arity $|W|$.
+\begin{itemize}
+\item For an extensional $e$ these are abbreviations, which the schema provides:
+  \[
+    e^+(\bar x) = \bigand_i u^e_i(x_i), \quad\ e^{\{i\}}(x) = u^e_i(x), \quad\
+    e^{\emptyset} = \exists z.\,u^e_1(z), \quad\ e^W(\bar x_W) = \bot \ \text{ if } |W| \ge 2 .
+  \]
+\item For a relation variable $r$ these are $2^n + 1$ new relation variables, different for
+  different $r$ and $W$. They occur in types only. They are defined where the program defines
+  $r$, by the rules for definitions in Definition~\ref{def:calc}: the upper type of the body of
+  $r$ defines $r^+$, and the lower type of the body on the parameters in $W$ defines $r^W$.
+\end{itemize}
+Relations $R^+$ and $(R^W)_W$ \emph{approximate} a relation $R$ of arity $n$ if
+$R \subseteq R^+$ and $R^W \subseteq \pi_W(R)$ for every $W$.
+\end{definition}
+
+So $p^+(\bar x)$ is meant to hold wherever $p(\bar x)$ does, and $p^W(\bar x_W)$ only where
+$p(\bar x)$ holds for some values of the other arguments; $p^\emptyset$ is a proposition, which
+may be true only if $p$ is not empty. By~(2), the relations of an extensional approximate it in
+every database, and $e^W$ is exactly $\pi_W(e)$ if $W$ has at most one column. For more columns
+the schema guarantees nothing, and $\bot$ is all that can be said (Example~\ref{ex:proj}). That
+the relations of a relation variable approximate it is the content of
+Theorem~\ref{thm:sound}.
+
 For a type program $\vartheta$ let $\vartheta^\bot$ and $\vartheta^\top$ be $\vartheta$ with
-every equality replaced by $\bot$ and by $\top$. For a set $Y$ of variables let $\vartheta|_Y$ be
-$\vartheta$ with $\bot$ in place of every equality and every relation atom that has a variable of
-$Y$ as an argument, and in place of every negated subformula that contains such a relation
-atom. In $\vartheta|_Y$ the variables of $Y$ occur only in type literals.
+every equality replaced by $\bot$ and by $\top$.
 
 \begin{definition}[upper and lower types]\label{def:calc}
 The \emph{upper type} $\Up(\varphi)$ of a program $\varphi$ is defined as $\ceil{\varphi}$ is in
-the paper, except for negations:
+the paper, except for negations. Here $p$ is an extensional or a relation variable.
 \begin{align*}
   \Up(t(x)) &= t(x) & \Up(\varphi \land \psi) &= \Up(\varphi) \land \Up(\psi)\\
   \Up(x \doteq y) &= x \doteq y & \Up(\varphi \lor \psi) &= \Up(\varphi) \lor \Up(\psi)\\
-  \Up(e(x_1,\dots,x_n)) &= \bigand_i u^e_i(x_i) & \Up(\exists y.\,\varphi) &= \exists y.\,\Up(\varphi)\\
-  \Up(r(\bar x)) &= r^+(\bar x) & \Up([r(\bar x) \equiv \varphi]\,\psi) &= [r^+(\bar x) \equiv \Up(\varphi)]\,\Up(\psi)\\
-  \Up(\lnot\chi) &= \lnot\bigl(\Lo_{\fv(\chi)}(\chi)^\bot\bigr).
+  \Up(p(\bar x)) &= p^+(\bar x) & \Up(\exists y.\,\varphi) &= \exists y.\,\Up(\varphi)\\
+  \Up(\lnot\chi) &= \lnot\bigl(\Lo_{\fv(\chi)}(\chi)^\bot\bigr) &
+  \Up([r(\bar x) \equiv \varphi]\,\psi) &= [r^+(\bar x) \equiv \Up(\varphi)]\,\Up(\psi)
 \end{align*}
-The \emph{lower type} $\Lo_V(\varphi)$ of $\varphi$ on a set $V \subseteq \fv(\varphi)$ of
-\emph{visible} variables is defined as follows. The other free variables of $\varphi$ are
-\emph{hidden}.
+The \emph{lower type} $\Lo_V(\varphi)$ is defined for a set $V$ of \emph{visible} variables. The
+free variables $\bar y$ of $\varphi$ that are not in $V$ are \emph{hidden}, and
+$\Lo_V(\varphi)$ is meant to bound the closure $\exists\bar y.\,\varphi$ of $\varphi$ over its
+hidden variables from below. This closure is the projection of $\varphi$ to its visible
+variables. Variables in $V$ that are not free in $\varphi$ play no role.
 \begin{enumerate}[label=(L\arabic*)]
-\item $\Lo_V(t(x))$ is $t(x)$ if $x \in V$, and $\exists x.\,t(x)$ otherwise.
-\item $\Lo_V(x \doteq y)$ is $x \doteq y$ if $x$ and $y$ are different variables in $V$, and
+\item $\Lo_V(t(x))$ is $t(x)$ if $x$ is visible, and $\exists x.\,t(x)$ otherwise.
+\item $\Lo_V(x \doteq y)$ is $x \doteq y$ if $x$ and $y$ are different visible variables, and
   $\top$ otherwise.
-\item $\Lo_V(e(x_1,\dots,x_n))$, for pairwise distinct variables $x_1,\dots,x_n$, is $u^e_i(x_i)$
-  if $x_i$ is the only visible argument, $\exists z.\,u^e_1(z)$ if no argument is visible, and
-  $\bot$ if two or more are. If the arguments are not pairwise distinct, it is $\bot$.
-\item $\Lo_V(r(x_1,\dots,x_n))$, for pairwise distinct variables, is $r^W((x_i)_{i \in W})$ with
-  $W = \{i \mid x_i \in V\}$. Otherwise it is $\exists\bar y.\,r^{\{1,\dots,n\}}(x_1,\dots,x_n)$
-  for the hidden arguments $\bar y$.
-\item $\Lo_V(\varphi \lor \psi) = \Lo_{V \cap \fv(\varphi)}(\varphi) \lor \Lo_{V \cap \fv(\psi)}(\psi)$.
+\item $\Lo_V(p(\bar x)) = p^W(\bar x_W)$ for the set $W = \{i \mid x_i \in V\}$ of visible
+  columns.
+\item $\Lo_V(\varphi \lor \psi) = \Lo_V(\varphi) \lor \Lo_V(\psi)$.
 \item $\Lo_V(\exists y.\,\varphi) = \Lo_V(\varphi)$.
-\item Let $\varphi = \varphi_1 \land \dots \land \varphi_k$ with $k \ge 2$, where no $\varphi_i$
-  is a conjunction, and let $Z$ be the set of hidden variables that are free in at least two of
-  the $\varphi_i$. Then
-  \[
-    \Lo_V(\varphi) \;=\; \exists Z.\ \bigand_{i \le k} \Lo_{(V \cup Z) \cap \fv(\varphi_i)}(\varphi_i)
-    \ \ \lor\ \ \bigor_{i,j}\ \omega_{i,j} ,
-  \]
-  with a \emph{witness term} $\omega_{i,j}$ for every conjunct $\varphi_i = e(x_1,\dots,x_n)$ with
-  pairwise distinct arguments and every column $j$ such that no argument other than $x_j$ is
-  visible. Let $Y = \{x_1,\dots,x_n\} \setminus \{x_j\}$, let $\psi$ be the conjunction of the
-  other conjuncts, and $V' = (V \cup \{x_1,\dots,x_n\}) \cap \fv(\psi)$. Then
-  \[
-    \omega_{i,j} \;=\; \mathsf{Q}\,\Bigl(\,u^e_j(x_j) \ \land\ \forall Y.\,\bigl(\,\bigand_{l \ne j} u^e_l(x_l)
-    \to \Lo_{V'}(\psi)|_Y\,\bigr)\Bigr),
-  \]
-  where $\mathsf{Q}$ is $\exists x_j$ if $x_j$ is hidden and is absent otherwise. The term is
-  left out if $\Lo_{V'}(\psi)|_Y$ is $\bot$.
+\item $\Lo_V(\varphi_1 \land \dots \land \varphi_k) =
+  \exists Z.\ \bigand_{i \le k} \Lo_{V \cup Z}(\varphi_i)$, where $k \ge 2$, no $\varphi_i$ is a
+  conjunction, and $Z$ is the set of hidden variables that are free in at least two of the
+  $\varphi_i$.
 \item $\Lo_V(\lnot\chi) = \exists\bar y.\,\lnot\bigl(\Up(\chi)^\top\bigr)$ for the hidden
   variables $\bar y$.
-\item $\Lo_V([r(x_1,\dots,x_n) \equiv \varphi]\,\psi) =
-  \bigl[\,r^W((x_i)_{i \in W}) \equiv \Lo_{\{x_i \mid i \in W\} \cap \fv(\varphi)}(\varphi)\,\bigr]_{W \subseteq \{1,\dots,n\}}\ \Lo_V(\psi)$.
+\item $\Lo_V([r(\bar x) \equiv \varphi]\,\psi) =
+  \bigl[\,r^W(\bar x_W) \equiv \Lo_{\bar x_W}(\varphi)\,\bigr]_{W \subseteq \{1,\dots,n\}}\ \Lo_V(\psi)$
+  for $r$ of arity $n$. This is one simultaneous definition of the $2^n$ lower relations of $r$.
 \end{enumerate}
-In both types, a relation $r^+$ or $r^W$ whose body contains no relation variable is replaced by
-that body wherever it is used, with bound variables renamed where necessary, and this is
-repeated. We write $\Lo(\varphi)$ for $\Lo_{\fv(\varphi)}(\varphi)$.
+Two simplifications are part of the definition, in both types. A formula
+$\exists y.(\vartheta \land y \doteq z)$, where $z$ is a variable other than $y$, is replaced by
+$\vartheta$ with $z$ in place of $y$. A relation $r^+$ or $r^W$ whose body contains no relation
+variable is replaced by that body wherever it is used. Both are repeated, with bound variables
+renamed where necessary. We write $\Lo(\varphi)$ for $\Lo_{\fv(\varphi)}(\varphi)$.
 \end{definition}
 
 Some remarks on the rules.
 \begin{itemize}
-\item (L3) is the direction of~(2) that $\ceil{\cdot}$ does not use. It gives a lower type for
-  the projection of an atom to one column and nothing for the atom itself, and nothing can be
-  given there (Example~\ref{ex:proj}). This is why lower types are indexed by $V$. With the
-  index, (L6) says that a quantifier needs no rule: a lower type of the projection of $\varphi$ to
-  $V$ is one for $\exists y.\,\varphi$.
-\item In (L7) the first disjunct makes the hidden variables that the conjuncts share visible in
-  all of them, where they count against~(L3). The witness terms recover the case in which the
-  shared variables are the witnesses that~(2) promises for an atom: there is a tuple of $e$ with
-  $x_j$ in column $j$, the database chooses it, and so the other conjuncts must hold for every
-  tuple of the right types. An existential quantifier of the program has become a universal
-  quantifier of the lower type, and this is where the emptiness atoms of \B{} are needed.
-\item (L9) defines a lower relation $r^W$ for every set $W$ of columns. It bounds the projection
-  of $r$ to these columns from below. For $W = \emptyset$ it is a propositional variable that
-  says that $r$ is not empty.
-\item In the rule for $\Up(\lnot\chi)$ and in (L8), negation exchanges the two types. The
-  equalities are removed first, and $|_Y$ cuts off atoms in (L7), because \B{} cannot negate an
-  equality or quantify universally over a variable in an equality or in a relation atom. This
-  costs precision and not soundness.
-\item Replacing a relation by its body changes no meaning, but it changes what $|_Y$ finds: the
-  atom of a relation without recursion is not cut off, because it is no longer there
-  (Example~\ref{ex:cutoff}).
+\item \emph{The index.} Bounding the closure from below is not closing a lower bound:
+  $\exists\bar y.\,\Lo(\varphi)$ can be much weaker than $\Lo_V(\varphi)$. For $e(x,y)$ it is
+  $\bot$, and $\Lo_{\{x\}}$ is $a(x)$ (Example~\ref{ex:proj}). So the quantifiers for the hidden
+  variables are kept in the index and pushed inwards. (L5) puts a quantifier into the index,
+  (L4) distributes it over a disjunction, and (L6) gives every conjunct the hidden variables
+  that occur in it alone. These steps are exact. The hidden variables that conjuncts share stay
+  outside in (L6), where they are visible to (L3), and this is where precision is lost.
+\item \emph{Atoms.} (L3) does for a relation variable what it does for an extensional: it names
+  the lower relation of the visible columns. The atom $r^W(\bar x_W)$ is a type already, so
+  $\Lo$ is not applied to it. $\Lo$ is applied in (L8), to the body of $r$, once for every $W$.
+  One may read $r^W$ as a name for the lower type of the projection of $r$ to $W$. That type
+  cannot be written out at the atom, because $r$ may be recursive, so it gets a name and a
+  definition by a fixpoint. The paper does the same in $\ceil{\cdot}$ and keeps the name $r$,
+  since one relation is enough there. If $e$ has the column types $(a,b)$, the lower relations
+  of $[r(p,q) \equiv e(p,q)]$ are those of $e$:
+  $r^{\{1\}}(p) \equiv a(p)$, $r^{\{2\}}(q) \equiv b(q)$, $r^{\{1,2\}}(p,q) \equiv \bot$ and
+  $r^\emptyset \equiv \exists z.\,a(z)$. In a recursive definition the body mentions $r$ again,
+  these atoms become lower relations in turn, and so the definitions are simultaneous
+  (Example~\ref{ex:rec}).
+\item \emph{Negation.} In the rule for $\Up(\lnot\chi)$ and in (L7), negation exchanges the two
+  types. The equalities are removed first, because \B{} cannot negate an equality. This costs
+  precision and not soundness.
+\item \emph{Simplifications.} They change no meaning, but they decide what is lost. An equality
+  that the first one removes is not there to be given up under a negation. This is why nothing
+  is lost by writing a repeated argument as an equality: for $\lnot e(x,x)$, which stands for
+  $\lnot\exists x'.(e(x,x') \land x \doteq x')$, the upper type of the atom becomes
+  $a(x) \land b(x)$, and $\Lo$ is $\lnot(a(x) \land b(x))$ (Example~\ref{ex:review}). The second
+  one matters for the witness rule below.
 \end{itemize}
-\paragraph{Cost.}
-The upper type of a negation-free program has the size of the program. Lower types cost more.
-(L9) introduces $2^n$ relations for arity $n$, of which an implementation generates those that
-are used, and (L7) types the other conjuncts again for every witness term. With the results
-kept, a conjunction of $k$ extensional atoms needs at most $2^k$ applications of (L7), one for
-each set of remaining conjuncts, which fixes the visible variables. The growth is real: on the
-chain
-$e(x,y_1) \land e(y_1,y_2) \land \dots \land e(y_{k-1},y_k)$ with $V = \{x\}$, whose lower type
-has linear size, the reference implementation applies its rules $2^k - 1$ times for every $k$
-that was tried, up to 16. So the calculus as it stands is for the joins of a single rule.
 
 \begin{example}[the atom and its projections]\label{ex:proj}
 Let $e$ have the column types $(a,b)$. Then $\Lo_{\{x,y\}}(e(x,y)) = \bot$,
 $\Lo_{\{x\}}(e(x,y)) = a(x)$, $\Lo_{\{y\}}(e(x,y)) = b(y)$ and
 $\Lo_\emptyset(e(x,y)) = \exists z.\,a(z)$. So $\varphi = \exists y.\,e(x,y)$ has the lower
-type $\Lo(\varphi) = a(x)$ by (L6) and (L3), and the upper type
+type $\Lo(\varphi) = a(x)$ by (L5) and (L3), and the upper type
 $\Up(\varphi) = \exists y.(a(x) \land b(y))$, which is equivalent to $a(x)$ under $\Sc$. Hence
 \[
   \Up(\lnot\varphi) = \lnot a(x), \qquad \Lo(\lnot\varphi) = \lnot\exists y.(a(x) \land b(y)),
@@ -382,18 +402,84 @@ the type $\top$. All of these types are best types. In particular $\must(e(x,y))
 abstract model forces a pair into $e$ (Proposition~\ref{prop:noncomp}).
 \end{example}
 
+\paragraph{Joins.}
+Rule (L6) treats every hidden variable as ours to choose, and for a join through an
+extensional this fails. Let $e$ have the column types $(a,b)$ and take $e(x,y) \land c(y)$ with
+$x$ visible: $x$ has a successor in $c$. Both conjuncts contain $y$, so (L6) makes it visible,
+and $\Lo_{\{x,y\}}(e(x,y)) = \bot$. Whatever $y$ we name, nothing guarantees the pair. But
+by~(2), $a(x)$ guarantees that $x$ has some successor. The database chooses it, and all that is
+known about it is that it lies in $b$. So the program holds if the other conjunct holds for
+every $y$ in~$b$:
+\[
+  a(x) \land \forall y.(b(y) \to c(y))
+\]
+is a lower type. An existential quantifier of the program has become a universal quantifier of
+the type, and this is where the emptiness atoms of \B{} are needed. The rule below adds such
+terms. They have to stay within the type programs of \B, which cannot quantify universally over
+a variable in an equality or in a relation atom. So for a set $Y$ of variables let
+$\vartheta|_Y$ be $\vartheta$ with $\bot$ in place of every equality and every relation atom
+that has a variable of $Y$ as an argument, and in place of every negated subformula that
+contains such a relation atom. In $\vartheta|_Y$ the variables of $Y$ occur only in type
+literals.
+
+\begin{definition}[the witness rule]\label{def:witness}
+Let $\varphi = \varphi_1 \land \dots \land \varphi_k$, $V$ and $Z$ be as in (L6). For a conjunct
+$\varphi_i = e(x_1,\dots,x_n)$ that is an extensional atom, and a column $j$ such that no
+argument other than $x_j$ is visible, let $Y$ be the set of the other arguments and $\psi$ the
+conjunction of the other conjuncts. The \emph{witness term} for $i$ and $j$ is
+\[
+  \omega_{i,j} \;=\; \mathsf{Q}\,\Bigl(\,u^e_j(x_j) \ \land\ \forall Y.\,\bigl(\,\bigand_{l \ne j} u^e_l(x_l)
+  \to \Lo_{V \cup \{x_1,\dots,x_n\}}(\psi)|_Y\,\bigr)\Bigr),
+\]
+where $\mathsf{Q}$ is $\exists x_j$ if $x_j$ is hidden and is absent otherwise. The term is left
+out if $\Lo_{V \cup \{x_1,\dots,x_n\}}(\psi)|_Y$ is $\bot$. With the witness rule, (L6) is
+replaced by
+\[
+  \text{(W)} \qquad \Lo_V(\varphi_1 \land \dots \land \varphi_k) \;=\;
+  \exists Z.\ \bigand_{i \le k} \Lo_{V \cup Z}(\varphi_i) \ \ \lor\ \ \bigor_{i,j}\ \omega_{i,j} .
+\]
+\end{definition}
+
+A witness term enters its atom through column $j$. The literal $u^e_j(x_j)$ gives a tuple of $e$
+with $x_j$ in that column. The other arguments are the database's choice within their column
+types, hence the universal quantifier. The other conjuncts must hold for that tuple, so they
+are typed with all arguments of the atom visible. If another argument were visible, its value
+would be given, and the tuple that the database chooses need not have it, so there is no term
+then. There is a term for every column because the atom can be entered through each of them,
+and the conditions differ: for $e(x,y) \land c(x) \land d(y)$ with no visible variable, the
+first column gives ``some $a$ is a $c$, and every $b$ is a $d$'', and the second gives ``some
+$b$ is a $d$, and every $a$ is a $c$''. Replacing a relation by its body matters here: the atom
+of a relation without recursion is not cut off by $|_Y$, because it is no longer there
+(Example~\ref{ex:cutoff}).
+
+\emph{The witness rule is optional.} Without it the calculus is sound
+(Theorem~\ref{thm:sound}) and exact on the programs of Proposition~\ref{prop:exact}, which
+include those of Example~\ref{ex:proj}. The rule is needed for joins: where a hidden argument
+of an atom also occurs in another conjunct, (L6) makes it visible, and the atom may end up with
+two visible columns. A join along a foreign key is the main case
+(Proposition~\ref{prop:witness}). From here on $\Lo_V$ includes (W) unless we say otherwise.
+
+\paragraph{Cost.}
+Without the witness rule the calculus goes through the program once, except that (L8) types the
+body of a definition for each of the $2^n$ lower relations, of which an implementation
+generates those that are used. The witness rule types the other conjuncts again for every
+witness term. With the results kept, a conjunction of $k$ extensional atoms needs at most $2^k$
+applications of (W), one for each set of remaining conjuncts, which fixes the visible
+variables. The growth is real. On the chain
+$e(x,y_1) \land e(y_1,y_2) \land \dots \land e(y_{k-1},y_k)$ with $V = \{x\}$, whose lower type
+has linear size, the reference implementation applies its rules $2^k - 1$ times for every $k$
+that was tried, up to 16. Without the witness rule it applies them $k + 1$ times, and the lower
+type is $\bot$. So the witness rule as it stands is for the joins of a single rule.
+
 % =====================================================================
 \section{Soundness}\label{sec:sound}
-
-For a relation $R$ of arity $n$ and $W \subseteq \{1,\dots,n\}$ let $\pi_W(R)$ be the projection
-of $R$ to the columns in $W$.
 
 \begin{samepage}
 \begin{theorem}[soundness]\label{thm:sound}
 Let $\varphi$ be a program, $V \subseteq \fv(\varphi)$ and $\Ic$ a database. Let $\rho$,
-$\rho^+$ and $\rho^-$ interpret the relation variables so that
-$\rho^-(r^W) \subseteq \pi_W(\rho(r))$ and $\rho(r) \subseteq \rho^+(r^+)$ for every $r$ that is
-free in $\varphi$ and every $W$. Then for every assignment $\sigma$:
+$\rho^+$ and $\rho^-$ interpret the relation variables so that $\rho^+(r^+)$ and the
+$\rho^-(r^W)$ approximate $\rho(r)$ for every $r$ that is free in $\varphi$. Then, with and
+without the witness rule, for every assignment $\sigma$:
 \begin{enumerate}[label=(\alph*)]
 \item if $\Ic,\rho,\sigma \models \varphi$ then $\Ic,\rho^+,\sigma \models \Up(\varphi)$;
 \item if $\Ic,\rho^-,\sigma \models \Lo_V(\varphi)$ then $\Ic,\rho,\sigma' \models \varphi$ for an
@@ -410,34 +496,36 @@ By simultaneous induction on the size of $\varphi$. We write $\sigma'$ for the a
 
 \emph{Atoms.} (a) holds for $e(\bar x)$ by~(2), and for $r(\bar x)$ because
 $\rho(r) \subseteq \rho^+(r^+)$. For (L1) and (L2), $\sigma'$ gives a hidden variable a witness
-of $\exists x.\,t(x)$, or the value of the other variable of the equality. For (L3) with the
-visible argument $x_i$, $\sigma(x_i)$ lies in $u^e_i$, so by~(2) there is a tuple in $e$ with
-$\sigma(x_i)$ in column $i$, and $\sigma'$ assigns it to $x_1,\dots,x_n$; this needs the
-arguments to be distinct. If no argument is visible, an element of $u^e_1$ gives such a tuple.
-(L4) is the same with a tuple of $\rho(r)$ whose projection is the given tuple of $\rho^-(r^W)$.
+of $\exists x.\,t(x)$, or the value of the other variable of the equality. For (L3) and an
+extensional with the visible argument $x_i$, $\sigma(x_i)$ lies in $u^e_i$, so by~(2) there is a
+tuple in $e$ with $\sigma(x_i)$ in column $i$, and $\sigma'$ assigns it to $x_1,\dots,x_n$, which
+are distinct variables. If no argument is visible, an element of $u^e_1$ gives such a tuple. For
+a relation variable, $\sigma'$ assigns a tuple of $\rho(r)$ whose projection to $W$ is the given
+tuple of $\rho^-(r^W)$.
 
-\emph{Disjunction, quantifier.} Immediate. For (L5), $\sigma'$ may be changed outside the free
+\emph{Disjunction, quantifier.} Immediate. For (L4), $\sigma'$ may be changed outside the free
 variables of the disjunct so that it agrees with $\sigma$ on $V$.
 
-\emph{Conjunction.} (a) is immediate. For the first disjunct of (L7), let $\sigma_1$ extend
-$\sigma$ by witnesses for $Z$. The induction hypothesis gives, for every $i$, an assignment
+\emph{Conjunction.} (a) is immediate. For (L6) and the first disjunct of (W), let $\sigma_1$
+extend $\sigma$ by witnesses for $Z$. The induction hypothesis gives, for every $i$, an assignment
 $\sigma_i'$ that satisfies $\varphi_i$ and agrees with $\sigma_1$ on $V \cup Z$. A variable that
 is hidden and outside $Z$ is free in at most one conjunct, so the $\sigma_i'$ combine into one
 assignment. For a witness term, let $d$ be the value of $x_j$. It lies in $u^e_j$, so by~(2)
 there is a tuple $\bar d$ in $e$ with $d$ in column $j$, and its components lie in the column
 types of $e$. Let $\sigma_1$ be $\sigma$ with $\bar d$ assigned to $x_1,\dots,x_n$; it agrees
 with $\sigma$ on $V$, because no argument other than $x_j$ is visible. The universal formula,
-taken at $\bar d$, gives $\Ic,\rho^-,\sigma_1 \models \Lo_{V'}(\psi)|_Y$, and therefore
-$\Lo_{V'}(\psi)$, because $|_Y$ replaces subformulas outside negations by $\bot$. By the
-induction hypothesis $\psi$ holds under an assignment that agrees with $\sigma_1$ on $V'$, and
-so, changing it outside $\fv(\psi)$, under one that agrees with $\sigma_1$ on $V$ and on
+taken at $\bar d$, gives $\Ic,\rho^-,\sigma_1 \models \Lo_{V'}(\psi)|_Y$ for
+$V' = V \cup \{x_1,\dots,x_n\}$, and therefore $\Lo_{V'}(\psi)$, because $|_Y$ replaces
+subformulas outside negations by $\bot$. By the induction hypothesis $\psi$ holds under an
+assignment that agrees with $\sigma_1$ on the variables of $V'$ that are free in $\psi$, and so,
+changing it outside $\fv(\psi)$, under one that agrees with $\sigma_1$ on $V$ and on
 $x_1,\dots,x_n$.
 
 \emph{Negation.} $\chi$ has no free relation variables. Equalities occur in $\Up(\chi)$ and
 $\Lo(\chi)$ only outside negations, so $\Lo(\chi)^\bot \models \Lo(\chi)$ and
 $\Up(\chi) \models \Up(\chi)^\top$. (a) If $\Ic,\sigma \models \lnot\chi$ and
 $\Ic,\sigma \models \Lo(\chi)^\bot$, then $\Ic,\sigma \models \chi$ by (b) for $\chi$ with
-$V = \fv(\chi)$, a contradiction. (b) A witness of (L8) is an assignment $\sigma'$ that agrees
+$V = \fv(\chi)$, a contradiction. (b) A witness of (L7) is an assignment $\sigma'$ that agrees
 with $\sigma$ on $V$ and falsifies $\Up(\chi)^\top$, hence $\Up(\chi)$, hence $\chi$ by (a).
 
 \emph{Definition.} Let $R$ be the least fixpoint that $\varphi$ defines for $r$ under $\rho$.
@@ -445,10 +533,11 @@ with $\sigma$ on $V$ and falsifies $\Up(\chi)^\top$, hence $\Up(\chi)$, hence $\
 hypothesis for $\varphi$, with $R^+$ for both $r$ and $r^+$, the relation $R^+$ is closed under
 the operator of $\varphi$, so $R \subseteq R^+$. (b) By the induction hypothesis for
 $\varphi$, with $R$ for $r$ and $\pi_W(R)$ for $r^W$, the family $(\pi_W(R))_W$ is closed under
-the operator of the simultaneous definition in (L9). So the least fixpoint of that operator lies
+the operator of the simultaneous definition in (L8). So the least fixpoint of that operator lies
 below $(\pi_W(R))_W$. In both cases the induction hypothesis for $\psi$ finishes the proof.
-A relation without recursion and its body have the same meaning, so replacing one by the other
-is sound.
+
+\emph{Simplifications.} $\exists y.(\vartheta \land y \doteq z)$ has the meaning of $\vartheta$
+with $z$ for $y$, and a relation without recursion has the meaning of its body.
 
 \emph{Type programs.} A negation in $\Up(\varphi)$ or $\Lo_V(\varphi)$ is applied to a formula
 without equalities, and without free relation variables because $\chi$ has none. The variables
@@ -467,8 +556,11 @@ types $(a,a)$, that the paper's rule, read literally, keeps the negation in
 $[r(p) \equiv e(p,p)]\,\lnot r(x)$, because $r(x)$ has the shape of a type program. The type is
 then $\lnot(a(x) \land b(x))$, which is unsound: $x$ may lie in $a$ and $b$ without $e(x,x)$.
 In the form of Section~\ref{sec:setting} the program is
-$\varphi = \lnot[r(p) \equiv e(p,p)]\,r(x)$. Here $\Lo_{\{p\}}(e(p,p)) = \bot$ by (L3), so
-$r^{\{1\}}$ is empty and $\Up(\varphi) = \top$, which is the best upper type. What the literal
+$\varphi = \lnot[r(p) \equiv e(p,p)]\,r(x)$, where $e(p,p)$ stands for
+$\exists p'.(e(p,p') \land p \doteq p')$. Both conjuncts contain $p'$, so (L6) makes it
+visible, and $e^{\{1,2\}}$ is $\bot$. So $r^{\{1\}}$ is empty and $\Up(\varphi) = \top$, which is
+the best upper type. The upper type of the atom is
+$\exists p'.(a(p) \land b(p') \land p \doteq p')$, that is $a(p) \land b(p)$. So what the literal
 reading computes is $\Lo(\varphi) = \lnot(a(x) \land b(x))$, the best lower type: the negation of
 an upper type is a lower type. For $\lnot[r(p) \equiv \exists q.\,e(p,q)]\,r(x)$ the calculus returns
 $\Up = \lnot a(x)$.
@@ -477,43 +569,48 @@ $\Up = \lnot a(x)$.
 % =====================================================================
 \section{Precision}\label{sec:precision}
 
-Call a program \emph{column-wise} if every extensional atom in it has pairwise distinct
-arguments and occurs in the form $\exists\bar y.\,e(x_1,\dots,x_n)$, where $\bar y$ are all of
-its arguments or all but one, and if no equality occurs under a negation.
+Call a program \emph{column-wise} if every extensional atom in it occurs in the form
+$\exists\bar y.\,e(x_1,\dots,x_n)$, where $\bar y$ are all of its arguments or all but one, and
+if every equality under a negation is a conjunct $y \doteq z$ directly under the quantifier
+$\exists y$. The abbreviation for a repeated argument has this form.
 
 \begin{proposition}[exactness]\label{prop:exact}
 Let $\varphi$ be a column-wise program without free relation variables and
 $V \subseteq \fv(\varphi)$. Then, under $\Sc$ and $\Hc$, $\Up(\varphi)$ is equivalent to
 $\varphi$, and $\Lo_V(\varphi)$ is equivalent to $\exists\bar y.\,\varphi$ for the hidden
-variables $\bar y$. So $\varphi$ is equivalent to a type program.
+variables $\bar y$. So $\varphi$ is equivalent to a type program. The witness rule is not
+needed for this.
 \end{proposition}
 \begin{proof}
 We show the converses of (a) and (b) of Theorem~\ref{thm:sound}, for interpretations with
 $\rho^-(r^W) = \pi_W(\rho(r))$ and $\rho^+(r^+) = \rho(r)$, by induction on $\varphi$ with the
 subformulas $\exists\bar y.\,e(\bar x)$ as atoms. For such an atom with the free argument $x_j$,
-$\Lo_V$ is $u^e_j(x_j)$ or $\exists z.\,u^e_1(z)$ by (L6) and (L3), and $\Up$ is
+$\Lo_V$ is $u^e_j(x_j)$ or $\exists z.\,u^e_1(z)$ by (L5) and (L3), and $\Up$ is
 $u^e_j(x_j) \land \bigand_{l \ne j} \exists y.\,u^e_l(y)$. All three are equivalent to the atom
 or to its projection by~(2), because the columns of $e$ are all empty or all inhabited. For a
-conjunction, the first disjunct of (L7) is equivalent to the projection, because the hidden
-variables outside $Z$ are not shared. For a negation, $\Lo(\chi)$ and $\Up(\chi)$ contain no
-equality, since $\chi$ contains none, so nothing is removed. For a definition, the stages of the
-fixpoint of (L9) are the projections of the stages of the fixpoint of $\varphi$.
+conjunction, (L6) is equivalent to the projection, because the hidden variables outside $Z$ are
+not shared, and witness terms add nothing to it, because they are sound. For a negation,
+$\Lo(\chi)$ and $\Up(\chi)$ contain no equality, because the first simplification removes those
+that $\chi$ contains, so nothing is given up. For a definition, the stages of the fixpoint of
+(L8) are the projections of the stages of the fixpoint of $\varphi$.
 \end{proof}
 
 So $\exists\bar y.\,e(x,\bar y)$ can be used like a type literal, also under a negation and
 inside a recursion. Type programs are the case without extensionals. Beyond column-wise
 programs the witness rule matters, and in its basic use it is optimal:
 
+\begin{samepage}
 \begin{proposition}\label{prop:witness}
 Let $e$ have the column types $(a,b)$, let $t$ be a type proposition and $f$ an extensional
 with the first column type $c$. Then $a(x) \land \all{(\lnot b \lor t)}$ is a best lower type of
 $\exists y.(e(x,y) \land t(y))$, and $a(x) \land \all{(\lnot b \lor c)}$ is a best lower type of
 $\exists y\,\bar z.(e(x,y) \land f(y,\bar z))$. The calculus returns them.
 \end{proposition}
+\end{samepage}
 \begin{proof}
 The witness term for $e(x,y)$ and its first column is
 $a(x) \land \forall y.(b(y) \to t(y))$, and $\Lo_{\{y\}}(f(y,\bar z)) = c(y)$. The first disjunct
-of (L7) is $\bot$. For the converse let $m \in \Cs_{\{x\}}$ violate the type. If the atom of $x$
+of (W) is $\bot$. For the converse let $m \in \Cs_{\{x\}}$ violate the type. If the atom of $x$
 is not in $a$, the program fails in every database. Otherwise some inhabited atom $\beta$ lies
 in $b$ and outside $t$. Take a database with the abstract model $m$ and two copies of every
 element, as in the proof of Proposition~\ref{prop:must}. Let $e$ relate $\sigma(x)$ to one
@@ -740,14 +837,17 @@ implementation of \B. The scripts named \texttt{addendum3\_*} print what is quot
   and three, 1,488 of them with a negation and 2,063 with a definition, and for each of the
   10,769 pairs of a program and a set $V$: on 30 random databases and all assignments,
   $\varphi$ implied $\Up(\varphi)$ and $\Lo_V(\varphi)$ implied the projection of $\varphi$ to
-  $V$. The lower type was not $\bot$ for 5,493 pairs. Eleven unsound variants of the rules,
-  among them the paper's rule for negation read literally, each produced violations in the same
-  check on smaller runs. The replacement of relations by their bodies agreed with the
-  definitions in all 7,502 instances that came up in 1,500 further programs, and in a
-  hand-made instance in which a bound variable has to be renamed.
+  $V$. The lower type was not $\bot$ for 5,493 pairs. The generator repeats arguments in
+  atoms, in 2,620 of the programs, and the form with distinct arguments held under the same
+  assignments as the program as generated. Eleven unsound variants of the rules and of the
+  first simplification, among them the paper's rule for negation read literally, each produced
+  violations in the same check on smaller runs. The replacement of relations by their bodies
+  agreed with the definitions in all 7,499 instances that came up in 1,500 further programs, and
+  in a hand-made instance in which a bound variable has to be renamed.
 \item \emph{Proposition~\ref{prop:exact}.} For 1,600 random column-wise programs, 821 with a
   negation and 782 with a definition, and all 4,167 pairs of a program and a set $V$, the types
-  and the program, or its projection, agreed on every assignment in 30 databases.
+  and the program, or its projection, agreed on every assignment in 30 databases. For the first
+  800 programs they also agreed without the witness rule.
 \item \emph{Examples and Proposition~\ref{prop:witness}.} The types in
   Examples~\ref{ex:proj}--\ref{ex:cutoff} are outputs of the implementation, and their typings
   were computed with the algorithm of \B. Each type was compared with the program on databases
@@ -760,7 +860,8 @@ implementation of \B. The scripts named \texttt{addendum3\_*} print what is quot
   Examples~\ref{ex:disj}--\ref{ex:cutoff} were not tight, as stated there. The first lower type
   of Proposition~\ref{prop:witness} was tight for eight random type propositions $t$.
 \item \emph{Cost.} For the chain of Section~\ref{sec:calc} with $k = 2, 4, \dots, 16$ atoms the
-  rules were applied $2^k - 1$ times, and the lower type had $5k - 4$ nodes.
+  rules were applied $2^k - 1$ times, and the lower type had $5k - 4$ nodes. Without the witness
+  rule they were applied $k + 1$ times.
 \item \emph{Theorem~\ref{thm:undec}.} The rules of the proof were evaluated on a segment of the
   chain for four machines. The derived configurations were those of a direct simulation, and
   the halting state was derived for the two machines that halt. On 3,000 random finite

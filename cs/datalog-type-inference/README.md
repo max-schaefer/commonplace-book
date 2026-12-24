@@ -44,8 +44,9 @@ which bound a program from below.
   join along a foreign key that the hierarchy knows, which makes such joins
   removable. It is not optimal in general: best lower types are not
   determined by those of the parts. For negation-free programs they are
-  computable without recursion and not computable with it. As it stands, the
-  calculus takes time exponential in the number of atoms of a join.
+  computable without recursion and not computable with it. The rule for
+  joins is optional and is the expensive part of the calculus: with it, the
+  time is exponential in the number of atoms of a join.
 - `popl10-review.tex`, `popl10-addendum.tex`, `popl10-addendum-2.tex` and
   `popl10-addendum-3.tex`: the LaTeX sources. To rebuild a PDF, run `pdflatex`
   twice on its source. All four use standard packages only; a full TeX Live
