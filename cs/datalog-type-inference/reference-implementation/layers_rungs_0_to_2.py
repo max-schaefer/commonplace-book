@@ -44,9 +44,10 @@ The script checks, for the two schemas in `main`:
     no admissible abstract model, and the query fails in two disjoint copies of a database;
  9. queries without a visible variable in which no two atoms of one extensional share a
     variable in the same column, so that they are forward from every root: for every sampled
-    set of atoms outside the lower type of the calculus, a search for a database in which the
-    query fails.  This is evidence for a question that the document leaves open, and the
-    script does not require the search to succeed;
+    set of atoms outside the lower type of the calculus, a search for a finite database in
+    which the query fails.  By Theorem 3 of the document some database refutes the query, an
+    infinite one in general (see layers_folding.py), and the script does not require the
+    search to succeed;
 10. the examples of the document, for the first schema, on all admissible sets of atoms: a
     selection and the chain of Example 1, chains of up to eight atoms with their path
     databases, the three places for a quantifier, the backward step of Example 2, the two

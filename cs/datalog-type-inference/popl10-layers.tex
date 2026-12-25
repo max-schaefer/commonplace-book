@@ -51,6 +51,8 @@
 \newcommand{\Sc}{\mathcal{S}}
 \newcommand{\Hc}{\mathcal{H}}
 \newcommand{\Ic}{\mathcal{I}}
+\newcommand{\Jc}{\mathcal{J}}
+\newcommand{\fold}[1]{#1^{\mathsf{f}}}
 \newcommand{\all}[1]{\forall #1}
 \newcommand{\bigand}{\textstyle\bigwedge}
 \newcommand{\bigor}{\textstyle\bigvee}
@@ -103,8 +105,9 @@ statement becomes, and whether each of the two types is still a best type. Where
 it says why.
 
 All rungs are worked out, with proofs. Rungs 0 to~2, which end at conjunctive queries, are new
-in their detail (Sections~\ref{sec:r0}--\ref{sec:r2}). Rungs 3 to~7 put the statements of the
-paper, the review~\Rv{} and the addenda in this order, and add some
+in their detail, and they are complete: every conjunctive query gets its best lower type
+(Sections~\ref{sec:r0}--\ref{sec:r2}). Rungs 3 to~7 put the statements of the paper, the
+review~\Rv{} and the addenda in this order, and add some
 (Sections~\ref{sec:r3}--\ref{sec:r7}).
 
 \begin{center}
@@ -116,9 +119,9 @@ paper, the review~\Rv{} and the addenda in this order, and add some
 \midrule
 0 & type literals, $\land$, $\exists$, atoms with one column in use & one type for a program & exact & exact\\
 1 & atoms with several columns in use, selections & two types, the index $V$, $\forall$ over a witness & best & best (Prop.~\ref{prop:atom})\\
-2 & joins: conjunctive queries & splitting, witness terms & best (Prop.~\ref{prop:upper}) & best on forward tree queries (Thm.~\ref{thm:best}); lost where two atoms can share a tuple\\
+2 & joins: conjunctive queries & splitting, witness terms & best (Prop.~\ref{prop:upper}) & best on forward tree queries (Thm.~\ref{thm:best}), on every query after folding (Thm.~\ref{thm:cq})\\
 3 & $\lor$ & sets of alternatives (typings) & best (Prop.~\ref{prop:upper3}) & best if the disjuncts enter differently (Prop.~\ref{prop:disjtree}); else the database chooses the disjunct\\
-4 & $\doteq$ & equalities in abstract models and types, a renaming in the index & best (Prop.~\ref{prop:upper4}) & as on rung 2 (Cor.~\ref{cor:forest4}); lost by a tuple that two visible variables share\\
+4 & $\doteq$ & equalities in abstract models and types, a renaming in the index & best (Prop.~\ref{prop:upper4}) & as on rung 2 (Cor.~\ref{cor:forest4}, Prop.~\ref{prop:eqfold}); lost by a tuple that two visible variables share\\
 5 & definitions, recursion & upper and lower relations, fixpoints & best (Prop.~\ref{prop:upper5}) & a best type exists and is not computable (Thm.~\ref{thm:undec})\\
 6 & $\lnot$ & negation exchanges the two types & not computable & not computable; both best for negated forward tree queries (Cor.~\ref{cor:negtree})\\
 7 & hypotheses, such as the hierarchy & nothing; more types are equivalent & as before (Prop.~\ref{prop:relative}) & conditions are discharged (Prop.~\ref{prop:keys})\\
@@ -161,7 +164,9 @@ Two ideas carry the account.
   database chooses the tuple. So a lower type follows witnesses, and every quantifier of the
   program over a witness becomes a universal quantifier of the type. Which database is the
   worst one depends on the program, and from rung~2 on a calculus that follows the syntax does
-  not always find it.
+  not always find it. For conjunctive queries the worst databases are known. They are
+  \emph{thin}: every element stands in one tuple for each of its columns, and so they identify
+  variables of the query (Section~\ref{sec:thin}).
 \end{itemize}
 
 What rungs 0 to~2 establish:
@@ -194,6 +199,18 @@ What rungs 0 to~2 establish:
   $\exists y\,x'.(e(x,y) \land e(x',y) \land c(x'))$ it returns ``$x$ is an $a$ and every $a$
   is a $c$''; the best lower type is $a(x) \land c(x)$ (Example~\ref{ex:back}). The same
   happens without a visible variable (Example~\ref{ex:sib}).
+\item \textbf{Rung 2, every conjunctive query.} In a thin database two atoms of one
+  extensional that share a variable in a column are satisfied by the same tuple. Thin
+  databases can be grown freely, and they are the worst databases for a lower type
+  (Lemma~\ref{lem:grown}). \emph{Folding} a query identifies the variables that they
+  identify. The folding decides where a conjunctive query must hold: nowhere if a cycle, or
+  two visible variables in one component, survive it, and otherwise exactly where the closed
+  forms of its trees say (Theorem~\ref{thm:cq}). For a tree without a visible variable this
+  needs one database that refutes all roots at once (Theorem~\ref{thm:boolean}). So the best
+  lower type of every conjunctive query is found in polynomial time, and the calculus returns
+  it if the query is folded first (Corollary~\ref{cor:fold}). On a query with a cycle the
+  calculus returns $\bot$, which is best exactly if the cycle survives the folding
+  (Proposition~\ref{prop:cycle}, Example~\ref{ex:cycles}).
 \end{itemize}
 
 What rungs 3 to~7 add to the addenda:
@@ -208,7 +225,7 @@ What rungs 3 to~7 add to the addenda:
   adding equalities (Lemma~\ref{lem:eqtypes}). Without negation the sets in question are
   (Lemma~\ref{lem:canonical}). The types of rung~2 stay best (Corollary~\ref{cor:forest4}),
   and the shared tuple now also costs precision between two visible variables
-  (Example~\ref{ex:eq}).
+  (Example~\ref{ex:eq}), unless the query is folded (Proposition~\ref{prop:eqfold}).
 \item \textbf{Recursion.} The upper type is still best (Proposition~\ref{prop:upper5}). A best
   lower type exists, and it cannot be computed (Theorem~\ref{thm:undec}).
 \item \textbf{Negation.} The rule for negation passes on exactly what it gets: the negation of
@@ -221,12 +238,14 @@ What rungs 3 to~7 add to the addenda:
   that is when a join can be removed (Corollary~\ref{cor:use}).
 \end{itemize}
 
-One question is left open. For a tree query without a visible variable the calculus returns
-the disjunction of its lower types from all roots (Proposition~\ref{prop:boolean}). If no two
-atoms of one extensional share a variable in the same column, I have neither a proof that this
-is best nor a counterexample; a search found a refuting database for every set of inhabited
-atoms that it tried (Section~\ref{sec:checks}). Conjunctive queries that are not trees are not
-analysed here.
+An earlier version of this note left one question open: whether the disjunction over all
+roots is a best lower type of a tree query without a visible variable in which no two atoms of
+one extensional share a variable in the same column. It is (Theorem~\ref{thm:boolean}). That
+version also left out the conjunctive queries that are not trees; Theorem~\ref{thm:cq} covers
+them. Two things are not done. The databases of Theorem~\ref{thm:boolean} are infinite, and I
+have not looked for finite ones. And for disjunctions beyond
+Proposition~\ref{prop:disjtree} there is no closed form here, although the thin databases are
+the worst databases on rung~3 as well.
 
 % =====================================================================
 \section{Setting}\label{sec:setting}
@@ -354,10 +373,11 @@ copy, and so it sends linked variables into the same copy. Hence the projection 
 $\sigma$.
 \end{proof}
 
-Lemma~\ref{lem:largest} reduces $\may$ to one database for every $A$. Nothing of that kind
-holds for $\must$. The database that refutes a program at an abstract model depends on the
-program: it consists of two copies here, and it is built along a path through the program in
-Section~\ref{sec:r2}.
+Lemma~\ref{lem:largest} reduces $\may$ to one database for every $A$. Nothing as simple holds
+for $\must$. The database that refutes a program at an abstract model depends on the program:
+it consists of two copies here, it is built along a path through the program in
+Section~\ref{sec:r2}, and in Section~\ref{sec:thin} it is grown, one tuple for every element
+and column, by a rule that the program determines.
 
 % =====================================================================
 \section{Rung 0: one column at a time}\label{sec:r0}
@@ -782,7 +802,7 @@ Proposition~4 of~\C{} is the case of one step with a literal or a column atom at
 path database is the database of its proof, made as long as the query is deep. Forwardness is
 used in one place only, for~(2) in $\Ic^*$.
 
-\subsection{Where the lower type loses}
+\subsection{Where the lower type loses}\label{sec:loses}
 
 Outside the forward tree queries the lower type of the calculus is sound and need not be
 best. On this rung there is one reason for that, and it shows in two places.
@@ -810,9 +830,9 @@ witness to $y$, it asks every possible predecessor of $y$, that is every $a$, to
 \emph{folded} query as well. If a map on the variables that fixes the visible ones turns
 $\varphi$ into $\varphi'$, then $\varphi'$ implies the projection of $\varphi$, so every lower
 type of $\varphi'$ is one of $\varphi$. Here $x' \mapsto x$ gives
-$\exists y.(e(x,y) \land c(x))$, with the lower type $a(x) \land c(x)$. I have not examined
-whether the disjunction over all foldings that keep the arguments of every atom distinct is a
-best lower type of every tree query.
+$\exists y.(e(x,y) \land c(x))$, with the lower type $a(x) \land c(x)$.
+Section~\ref{sec:allcq} shows that one folding is enough for every conjunctive query: the one
+that identifies what a thin database identifies.
 
 Without a visible variable there is no root to start from, and the calculus tries them all.
 For a tree query $\tau$ and a node $v$, let $\tau^v$ be the tree query with the same atoms and
@@ -850,10 +870,9 @@ admits, it holds and the type of the calculus fails.
 From the root $y$ this query is not forward: it enters $e$ through its second column and
 reaches $x$ in the first, and from $x$ it enters $e$ through the first column. A tree query
 is forward from every root iff no two of its atoms belong to the same extensional and share a
-variable in the same column. For such queries I do not know whether the type of
-Proposition~\ref{prop:boolean} is best. The path database refutes one root at a time, and here
-all roots must be refuted in one database. In the search of Section~\ref{sec:checks} a refuting
-database turned up for every set of atoms outside the type.
+variable in the same column. For such queries the type of Proposition~\ref{prop:boolean} is
+best (Theorem~\ref{thm:boolean}). The path database does not show this: it refutes one root at
+a time, and here all roots must be refuted in one database.
 
 Two further cases complete the picture for this rung.
 \begin{itemize}
@@ -861,13 +880,359 @@ Two further cases complete the picture for this rung.
   must hold nowhere, so the best lower type is $\bot$, and the type of the calculus is false
   on $\Cs$ by Theorem~\ref{thm:sound}. Nothing is lost, but only because a simple type cannot
   say that two variables are equal. On rung~4 it can, and the loss appears (Example~\ref{ex:eq}).
-\item \emph{Cycles.} For $\exists y.(e(x,y) \land f(y,x))$, with $f$ as in
-  Example~\ref{ex:chain}, the calculus returns $\bot$, and
-  that is best: in two copies of $\Ic_A$, let $e$ relate elements of the same copy and $f$
-  elements of different copies. I have not analysed queries with cycles beyond such examples.
-  Their best lower types are computable, by \C, Proposition~6, through a decision procedure
-  for guarded formulas and not through rules on the syntax.
+\item \emph{Cycles.} On a query with a cycle the calculus returns $\bot$ as well
+  (Proposition~\ref{prop:cycle}). That is best if the cycle survives the folding of the query,
+  and it is not if the cycle folds away (Example~\ref{ex:cycles}).
 \end{itemize}
+The next three sections treat all these cases by one method.
+
+\subsection{Thin databases and folding}\label{sec:thin}
+
+The two examples lose for one reason, and the reason can be turned into a method. Call a
+database \emph{thin} if no element stands in the same column of two tuples of one
+extensional. In a thin database two atoms of one extensional that share a variable in a column
+are satisfied by the same tuple, so their other arguments have the same values as well. Thin
+databases are the worst databases for a lower type, and they can be built freely. From here to
+the end of the section a query is in flat form, a set of atoms and literals. Its variables and
+atoms form a graph with an edge between every atom and each of its arguments; a
+\emph{component} of the query is a component of this graph, and it \emph{has a cycle} if it is
+not a tree. Two atoms with two common variables are a cycle.
+
+\begin{definition}[grown databases]\label{def:grown}
+Let $A$ be a non-empty set of atoms that satisfies $\Sigma_\Sc$. A \emph{grown database} for
+$A$ is built in stages. It starts with finitely or countably many elements, its \emph{roots},
+with atoms in $A$ and at least one for every atom in $A$. At every stage, for every element
+$d$, extensional $e$ and column $i$ such that $\at(d) \in u^e_i$ and $d$ does not yet stand in
+column $i$ of a tuple of $e$, one tuple of $e$ is added. It has $d$ in column $i$ and a new
+element in every other column $l$, with an atom in $A \cap u^e_l$ that can be chosen freely.
+We say that $d$ \emph{makes} the tuple, \emph{from} column $i$, and that the new elements are
+\emph{made in} it.
+\end{definition}
+
+The elements and tuples of a grown database form a forest. Draw an edge between a tuple of
+$e$ and its component in column $i$, with the \emph{label} $(e,i)$. A tuple hangs below its
+maker, an element below the tuple in which it was made, and the roots are on top. A path in
+this forest that visits no element or tuple twice rises for a number of edges and then falls.
+
+\begin{lemma}[grown databases]\label{lem:grown}
+Let $A$ be as in Definition~\ref{def:grown}.
+\begin{enumerate}[label=(\alph*)]
+\item A grown database for $A$ is a thin database with the inhabited atoms $A$, and none of
+  its tuples has the same element in two columns.
+\item For every database $\Ic$ with the inhabited atoms $A$ and every list $d_1,\dots,d_n$ of
+  elements of $\Ic$ there are a grown database $\Jc$ for $A$ with $n$ different roots
+  $c_1,\dots,c_n$ and a map $\pi$ from $\Jc$ to $\Ic$ that preserves atoms and extensionals
+  and sends $c_r$ to $d_r$.
+\item Let $\varphi$ be a program, $V \subseteq \fv(\varphi)$ and $(\alpha,A) \in \Cs_V$. Then
+  $(\alpha,A) \in \must_V(\varphi)$ iff the projection of $\varphi$ to $V$ holds in every
+  grown database for $A$ under every assignment that has the abstract model $(\alpha,A)$ and
+  sends the visible variables to different roots.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) Tuples lie within the column types. An element of $u^e_i$ was made in column $i$ of a
+tuple of $e$ or makes one, and atoms for the other columns exist because $A$ satisfies
+$\Sigma_\Sc$. So~(2) holds. A tuple with $d$ in column $i$ of $e$ is added only if there is
+none, and its other components are new. (b) Let $\Jc$ have the roots $c_1,\dots,c_n$ and one
+more for every atom in $A$. Let $\pi$ send $c_r$ to $d_r$ and each other root to an element of
+its atom. When an element $d$ of $\Jc$ makes a tuple of $e$ from column $i$, then $\pi(d)$
+lies in $u^e_i$, so by~(2) $\Ic$ has a tuple $\bar t$ of $e$ with $t_i = \pi(d)$. Give the new
+element in column $l$ the atom of $t_l$, and let $\pi$ send it to $t_l$. (c) A grown database
+is a database, by (a), which gives one direction. For the other let $\Ic,\sigma$ have the
+abstract model $(\alpha,A)$ and falsify the projection. Take $\Jc$ and $\pi$ as in (b) for the
+values of the visible variables, and let $\sigma'$ send every visible variable to its root.
+Then $\sigma'$ has the abstract model $(\alpha,A)$. If the projection held in $\Jc$ under
+$\sigma'$, the map $\pi$ would carry it to $\Ic$ and $\sigma$, as in the proof of
+Lemma~\ref{lem:largest}.
+\end{proof}
+
+Part (c) is the counterpart of Lemma~\ref{lem:largest}. It uses only that a program is
+preserved under maps that preserve atoms and extensionals, so it holds for the programs of
+rung~3 as well. There is one largest database for every $A$, and there are many grown ones:
+their makers choose.
+
+\begin{definition}[folding]\label{def:fold}
+Let $\varphi$ be a conjunctive query with the visible variables $V$. Let $\approx$ be the
+least equivalence on its variables such that, for all atoms $e(\bar z)$ and $e(\bar z')$ of
+$\varphi$, if $z_i \approx z'_i$ for some column $i$ then $z_l \approx z'_l$ for every column
+$l$. The folding is \emph{degenerate} if a class of $\approx$ contains two visible variables
+or two arguments of one atom. Otherwise the \emph{folding} $\fold{\varphi}$ is $\varphi$ with
+every variable replaced by a representative of its class, the visible variable if the class
+has one, and with repeated atoms and literals removed. A query is \emph{separated} if no two
+of its atoms belong to the same extensional and share a variable in the same column.
+\end{definition}
+
+A separated query is its own folding, and by Section~\ref{sec:loses} a tree query is separated
+iff it is forward from every root. The equivalence $\approx$ is found by congruence closure.
+
+\begin{lemma}[folding]\label{lem:fold}
+Let $\varphi$ be a conjunctive query with the visible variables $V$.
+\begin{enumerate}[label=(\alph*)]
+\item If the folding is not degenerate, $\fold{\varphi}$ is separated, and its projection to
+  $V$ implies the projection of $\varphi$ in every interpretation.
+\item In a thin database, an assignment that satisfies $\varphi$ gives the same value to
+  variables that $\approx$ relates. So in a grown database, under an assignment that sends
+  the visible variables to different elements, $\varphi$ fails if the folding is degenerate,
+  and otherwise the projections of $\varphi$ and of $\fold{\varphi}$ are equivalent.
+\item Let $\varphi$ be separated, and let $\theta$ satisfy $\varphi$ in a grown database. Send
+  every variable $x$ to $\theta(x)$ and every atom $e(\bar z)$ to the tuple $\theta(\bar z)$.
+  This map is injective on every component of $\varphi$, it sends the edge between an atom of
+  $e$ and its argument in column $i$ to an edge with the label $(e,i)$, and every component of
+  $\varphi$ is a tree.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) Two atoms of $\fold{\varphi}$ of one extensional with a common variable in column $i$ come
+from atoms $e(\bar z)$ and $e(\bar z')$ with $z_i \approx z'_i$. Then all their arguments are
+related, and they are the same atom of $\fold{\varphi}$. An assignment that satisfies
+$\fold{\varphi}$, applied to the representative of every variable, satisfies $\varphi$ and is
+the same on $V$. (b) Let $\theta$ satisfy $\varphi$. The relation $\theta(x) = \theta(y)$ is an
+equivalence, and it meets the condition that defines $\approx$: if $z_i$ and $z'_i$ have the
+same value, the tuples $\theta(\bar z)$ and $\theta(\bar z')$ of $e$ have the same element in
+column $i$, so they are one tuple, because the database is thin. Hence the relation contains
+$\approx$. If the folding is degenerate, two visible variables have the same value, or a tuple
+has the same element in two columns, which Lemma~\ref{lem:grown}(a) excludes. Otherwise
+$\theta$ is constant on the classes, so it gives an assignment that satisfies
+$\fold{\varphi}$ and agrees with $\theta$ on $V$; the converse is~(a). (c) The arguments of an
+atom go to different elements, by Lemma~\ref{lem:grown}(a). Two different atoms with a common
+variable $x$ go to different tuples: if both went to the tuple $t$, they would be atoms of
+its extensional, and $x$ would stand in both in the column in which $\theta(x)$ stands in $t$,
+which a separated query excludes. So the map is injective on the neighbours of every variable
+and of every atom. Now take a path between two variables or atoms of $\varphi$, or a cycle,
+that visits none of them twice. Its image is a walk in the forest that never goes back along
+the edge it has just used, and such a walk does not return to where it has been. So the map
+is injective on every component, and no component has a cycle.
+\end{proof}
+
+\subsection{Tree queries without a visible variable}\label{sec:boolean}
+
+For a separated tree query the type of Proposition~\ref{prop:boolean} is best. Some notation
+first. Let $\tau$ be a tree query. An atom $\beta$ \emph{fits} a node $w$ if it lies in the
+literals on $w$ and in the types of all columns in which $w$ stands. An \emph{edge} of $\tau$
+is a pair $(G,z)$ of an atom of $\tau$ and one of its arguments. Without the edge, the tree
+of nodes and atoms falls into two parts; the nodes in the part of $z$ are \emph{behind} the
+edge. For a set $A$ of atoms the edge is \emph{open} if some atom in $A$ that lies in the
+type of the column of $z$ in $G$ does not fit $z$. Let $v$ be a node and $\beta \in A$. In
+$\tau^v$ a node $w \neq v$ hangs in an atom $G_w$, the edges $(G_w,w)$ are the edges that $v$
+is not behind, and $A \cap u_w \subseteq T_w$ says that $(G_w,w)$ is not open. So, by the
+remark after Lemma~\ref{lem:flat},
+\begin{equation}
+  (v \mapsto \beta,\,A) \models \lo(\tau^v) \quad\text{iff}\quad \beta \text{ fits } v
+  \text{ and } v \text{ is behind every open edge.} \tag{$*$}
+\end{equation}
+
+\begin{theorem}[tree queries without a visible variable]\label{thm:boolean}
+Let $\tau(x)$ be a separated tree query. Then $\bigor_v \exists v.\,\lo(\tau^v)(v)$, where $v$
+ranges over the nodes of $\tau$, is a best lower type of $\exists x.\,\tau(x)$ over the empty
+set of variables.
+\end{theorem}
+\begin{proof}
+It is a lower type by Proposition~\ref{prop:boolean} and Theorem~\ref{thm:sound}. Let
+$A \in \Cs_\emptyset$ be outside it. We give a database with the inhabited atoms $A$ in which
+$\tau$ holds nowhere. An assignment that satisfies $\tau$ sends every node to an element whose
+atom fits the node. So if some node is fitted by no atom in $A$, every database with the
+inhabited atoms $A$ will do.
+
+Otherwise, by~($*$), every node has an open edge that it is not behind. So no node is behind
+all open edges. The parts behind the edges are subtrees of the tree of nodes and atoms.
+Subtrees of a tree that meet pairwise have a common vertex, and a part that contains an atom
+contains its arguments. Hence there are two open edges $(G_1,z_1)$ and $(G_2,z_2)$ with no
+node behind both. The path from $z_1$ to $z_2$ in the tree then leaves $z_1$ through $G_1$ and
+reaches $z_2$ through $G_2$: it is $z_1, G_1, z_2$ if $G_1 = G_2$, and otherwise
+\[
+  z_1,\ G_1,\ x_1,\ H_1,\ x_2,\ \dots,\ H_{k-1},\ x_k,\ G_2,\ z_2 \qquad (k \ge 1)
+\]
+with nodes $x_1,\dots,x_k$ and atoms $H_1,\dots,H_{k-1}$. Let $G_i$ be an atom of $g_i$ with
+$z_i$ in column $m_i$, and let $\gamma_i$ be an atom in $A \cap u^{g_i}_{m_i}$ that does not
+fit $z_i$.
+
+Grow a database $\Jc$ for $A$ from one root for every atom. The atoms of the new elements
+follow a rule that depends on the case, and they are arbitrary where the rule says nothing.
+Suppose that $\theta$ satisfies $\tau$ in $\Jc$, and let $t_i = \theta(G_i)$. The atom of
+$\theta(z_i)$ fits $z_i$, so it is not $\gamma_i$. By Lemma~\ref{lem:fold}(c) the image of
+the path from $G_1$ to $G_2$ is a path from $t_1$ to $t_2$ in the forest of $\Jc$, through
+$\theta(x_1),\dots,\theta(x_k)$. It rises and then falls.
+
+\emph{Case 1: $(g_1,m_1) \neq (g_2,m_2)$.} Rule: in a tuple of $g_i$ that is not made from
+column $m_i$, the element in column $m_i$ gets the atom $\gamma_i$, for $i = 1,2$. Then $t_i$
+was made from column $m_i$, that is, by $\theta(z_i)$. If $G_1 = G_2$, one tuple has two
+makers. Otherwise $\theta(x_1)$
+was made in $t_1$, so the path falls at its first edge and therefore at its last, and $t_2$
+was made by $\theta(x_k)$. In both cases this is a contradiction.
+
+\emph{Case 2: $G_1$ and $G_2$ are atoms of one extensional $e$ with $m_1 = m_2 = m$, and
+$x_1$ stands in column $j_1$ of $G_1$, $x_k$ in column $j_2 \neq j_1$ of $G_2$.} Rule: a tuple
+of $e$ gets $\gamma_1$ in column $m$ if it is made from column $j_1$, and $\gamma_2$ if it is
+made from column $j_2$. Then $t_1$ was not made by $\theta(x_1)$, so the path falls from the
+start, and $t_2$ was made by $\theta(x_k)$, from column $j_2$. So $\theta(z_2)$ has the atom
+$\gamma_2$, a contradiction.
+
+\emph{Case 3: as in Case 2, but $x_1$ and $x_k$ stand in the same column $j$.} Let
+$L_1,\dots,L_{2k}$ be the labels of the edges on the path from $G_1$ to $G_2$ in $\tau$, the
+label of an edge between an atom of $h$ and its argument in column $i$ being $(h,i)$. Then
+$L_1 = L_{2k} = (e,j)$, and two labels in a row are different: at an atom they name two of its
+columns, and at a node they name the columns in which the node stands in two of its atoms,
+and $\tau$ is separated. For a tuple $t$ of $\Jc$ let $\mathrm{up}(t)$ be the sequence of the
+labels on the way from $t$ upwards. Rule: a tuple $t$ of $e$ that is made from column $j$ gets
+$\gamma_2$ in column $m$ if $\mathrm{up}(t)$ begins with $L_{2k}, L_{2k-1}, \dots, L_{k+1}$,
+and $\gamma_1$ otherwise. Its maker knows $\mathrm{up}(t)$.
+
+Let the path from $t_1$ to $t_2$ rise for $r$ edges and fall for $2k - r$. By
+Lemma~\ref{lem:fold}(c) its edges have the labels $L_1,\dots,L_{2k}$. If $r > 0$, then $t_1$
+was made by $\theta(x_1)$, from column $j$, and it does not have $\gamma_1$ in column $m$. So
+$\mathrm{up}(t_1)$ begins with $L_{2k},\dots,L_{k+1}$, and it also begins with
+$L_1,\dots,L_r$. For $r \ge k$ its $k$th label would be $L_{k+1}$ and $L_k$ at once. So
+$r < k$, whether $r$ is $0$ or not, and the path falls for more than $k$ edges. Its last edge
+falls, so $t_2$ was made by $\theta(x_k)$, from column $j$, and $\mathrm{up}(t_2)$ begins with
+$L_{2k},\dots,L_{r+1}$, hence with $L_{2k},\dots,L_{k+1}$. So $\theta(z_2)$ has the atom
+$\gamma_2$, a contradiction.
+
+In every case $\Jc$ is a database with the inhabited atoms $A$, by Lemma~\ref{lem:grown}(a),
+in which no assignment satisfies $\tau$.
+\end{proof}
+
+The path database of Theorem~\ref{thm:best} refutes one root. Here two open edges that point
+away from each other refute all roots at once. In Case~1 a tuple gets an atom that does not
+fit unless its maker is the component behind the edge. So the node that a match sends to
+its topmost element would have to lie behind both edges, and no node does. In Cases~2 and~3 one column of one
+extensional has to close both edges, and a maker decides by the column from which it makes
+the tuple or by where it comes from. For example, let $e$ and $f$ be as in Example~\ref{ex:chain},
+and let the query ask for an $x$ with a successor $y$ in $c$ and an $f$-partner $v$ with a
+successor $w$ outside $c$: $\exists x\,y\,v\,w.(e(x,y) \land c(y) \land f(x,v) \land e(v,w)
+\land \lnot c(w))$. If $b$ has inhabited atoms inside and outside $c$, the edges to $y$ and to
+$w$ are open, and the rule of Case~3 reads: an element that makes its tuple of $e$ gives
+itself a successor in $c$ if it was made in the second column of $f$, and a successor outside
+$c$ otherwise. Now take an $x$ with a successor in $c$. Either it made its tuple of $e$, and
+then it was made in the second column of $f$, or it was made in that tuple. In both cases it
+makes its tuple of $f$ from the first column, so its partner $v$ is made in the second column
+of $f$ and gives itself a successor in $c$ as well. This query must hold nowhere.
+
+The database of the proof is infinite in general. I have not tried to make it finite. In the
+search of Section~\ref{sec:checks} a finite database in which the query fails turned up for
+nearly all sets of atoms that were tried.
+
+\subsection{Every conjunctive query}\label{sec:allcq}
+
+\begin{theorem}[conjunctive queries]\label{thm:cq}
+Let $\varphi$ be a conjunctive query with the visible variables $V$.
+\begin{enumerate}[label=(\alph*)]
+\item If the folding of $\varphi$ is degenerate, or if a component of $\fold{\varphi}$ has a
+  cycle or contains two visible variables, then $\must_V(\varphi)$ is empty.
+\item Otherwise the components of $\fold{\varphi}$ are separated tree queries, one with the
+  root $v$ for every $v \in V$, written $\tau_v$, and further ones without a visible variable,
+  written $\kappa$. Then
+  \[
+    \bigand_{v \in V} \lo(\tau_v)(v) \ \land\ \bigand_{\kappa}\ \bigor_{w} \exists w.\,\lo(\kappa^w)(w),
+  \]
+  where $w$ ranges over the nodes of $\kappa$, is a best lower type of $\varphi$ over $V$.
+\end{enumerate}
+In both cases every $(\alpha,A) \in \Cs_V$ outside $\must_V(\varphi)$ is the abstract model of
+a database and an assignment that falsify the projection of $\varphi$ and send the visible
+variables to different elements.
+\end{theorem}
+\begin{proof}
+By Lemma~\ref{lem:grown}(c), $\must_V(\varphi)$ is decided in the grown databases, under
+assignments that send the visible variables to different roots. This gives the last sentence.
+(a) Under such an assignment $\varphi$ fails in a grown database if the folding is degenerate,
+and it is equivalent to $\fold{\varphi}$ otherwise, by Lemma~\ref{lem:fold}(b). A separated
+query with a cycle in a component has no satisfying assignment in a grown database, by
+Lemma~\ref{lem:fold}(c). Nor has one with two visible variables in a component that agrees
+with the given assignment: it would map the component into one tree of the forest. (b) By
+Lemma~\ref{lem:fold}(a) and~(b) and Lemma~\ref{lem:grown}(c),
+$\must_V(\varphi) = \must_V(\fold{\varphi})$. A conjunction of formulas without common hidden
+variables must hold exactly where every conjunct must. A separated tree query is forward from
+its root, so Theorem~\ref{thm:best} gives the conjuncts for the $\tau_v$, and
+Theorem~\ref{thm:boolean} gives those for the $\kappa$.
+\end{proof}
+
+So the best lower type of a conjunctive query is found in polynomial time: congruence closure
+for $\approx$, a test for cycles, and closed forms of linear size. A cycle never helps. If it
+survives the folding, the query must hold nowhere, and if it does not, the query was a tree
+query in disguise. On such a cycle the calculus is right for the wrong reason:
+
+\begin{proposition}[the calculus on a cycle]\label{prop:cycle}
+Let $\varphi$ be a conjunctive query in flat form. If a component of $\varphi$ has a cycle,
+then $\Lo_V(\varphi)$ is false in every abstract model of a database.
+\end{proposition}
+\begin{proof}
+By induction on the number of atoms. The cycle consists of atoms $E_1,\dots,E_n$ with
+$n \ge 2$ and of different variables $p_1,\dots,p_n$ such that $p_i$ is an argument of $E_i$
+and of $E_{i+1}$, where $E_{n+1} = E_1$. Every $p_i$ is visible or lies in $Z$, so every $E_i$
+has two arguments in $V \cup Z$ and the lower type $\bot$, and the splitting part is $\bot$.
+Now take the witness term for an atom $E$ and a column, and let $\psi$ be the conjunction of
+the other conjuncts, which is typed with the arguments of $E$ visible. If $E$ is on the cycle,
+say $E = E_1$, then $p_n$ and $p_1$ are visible and are linked by $E_2,\dots,E_n$, so the
+inner type is false on $\Cs$ by Lemma~\ref{lem:copies} and Theorem~\ref{thm:sound}. Otherwise
+$\psi$ still has a component with a cycle, and the inner type is false on $\Cs$ by the
+induction hypothesis. Where $u_j(z_j)$ holds, the premise of the term can be satisfied, by
+$\Sigma_\Sc$. So the term is false on $\Cs$.
+\end{proof}
+
+\begin{corollary}[the calculus after folding]\label{cor:fold}
+Let $\varphi$ be a conjunctive query with the visible variables $V$. If its folding is
+degenerate, $\bot$ is a best lower type of $\varphi$ over $V$. Otherwise the conjunction of
+the lower types that the calculus gives to the components of $\fold{\varphi}$, each in flat
+form and over its own visible variables, is one.
+\end{corollary}
+\begin{proof}
+By Theorem~\ref{thm:cq}. For a component with one visible variable the calculus returns the
+closed form by Proposition~\ref{prop:closed}, and for a component without one by
+Proposition~\ref{prop:boolean}. For a component with a cycle its type is false on $\Cs$ by
+Proposition~\ref{prop:cycle}, and for one with two visible variables by
+Lemma~\ref{lem:copies} and Theorem~\ref{thm:sound}.
+\end{proof}
+
+So on conjunctive queries the calculus loses in one way only. It types the query as it is
+written, and the worst databases identify variables. One step before the calculus repairs
+that.
+
+\begin{example}[cycles]\label{ex:cycles}
+Let $e$ and $f$ be as in Example~\ref{ex:chain}.
+\begin{itemize}
+\item \emph{A cycle that stays.} $\exists y.(e(x,y) \land f(y,x))$ is separated and has a
+  cycle. It must hold nowhere, and the calculus returns $\bot$. The same holds for the cycle
+  of four atoms $\exists y\,z\,w.(e(x,y) \land f(y,z) \land e(z,w) \land f(w,x))$. For the
+  first query two copies of $\Ic_A$ are enough: let $e$ relate elements of the same copy and
+  $f$ elements of different copies.
+\item \emph{A cycle that folds away.} Let
+  $\varphi = \exists y\,v\,z.(e(x,y) \land e(x,v) \land f(y,z) \land f(v,z))$. Its atoms of
+  $e$ share $x$ in the first column, so $y \approx v$, and the folding is the chain
+  $\exists y\,z.(e(x,y) \land f(y,z))$. By Theorem~\ref{thm:cq} the best lower type of
+  $\varphi$ is $a(x) \land \forall y.(b(y) \to c(y))$, and the calculus returns $\bot$. With
+  the first schema of Section~\ref{sec:checks} the two differ in 80 of the 940 abstract models
+  of databases. Here $\varphi$ is equivalent to its folding, so the calculus loses to a
+  different way of writing the same query.
+\item \emph{A degenerate folding.} In $\exists y\,z.(e(x,y) \land e(z,y) \land f(z,x))$ the
+  atoms of $e$ share $y$ in the second column, so $x \approx z$, and $f$ gets $x$ in both
+  columns. The query must hold nowhere.
+\end{itemize}
+\end{example}
+
+\begin{example}[the queries of Section~\ref{sec:loses} again]\label{ex:again}
+Folding settles the examples of Section~\ref{sec:loses}, and Theorem~\ref{thm:boolean} adds
+one.
+\begin{itemize}
+\item \emph{The backward step.} In Example~\ref{ex:back} the two atoms share $y$ in the second
+  column, so $x \approx x'$, and the folding is $\exists y.(e(x,y) \land c(x))$. Its closed
+  form is $a(x) \land c(x)$, the best lower type that was found there by hand. Here the
+  folding is stronger than the query, and the two are equivalent only in thin databases.
+\item \emph{Two siblings.} In Example~\ref{ex:sib} the two atoms share $x$ in the first
+  column, so $y \approx v$, and the folding is $\exists x\,y.(e(x,y) \land c(y) \land a(y))$.
+  From the root $y$ its type is $\exists y.(a(y) \land b(y) \land c(y))$, and on $\Cs$ the
+  type from the root $x$ implies it. This is the type of Example~\ref{ex:sib}, and it is best.
+  It holds for 128 of the 219 sets of inhabited atoms, the type of the calculus for 48.
+\item \emph{A chain without a visible variable.} The query
+  $\exists x\,y\,z.(e(x,y) \land f(y,z) \land b(z))$ of Example~\ref{ex:chain} is separated.
+  By Lemma~\ref{lem:flat} its types from the three roots are, on $\Cs$,
+  \begin{align*}
+    &\exists x.\,a(x) \ \land\ \forall y.(b(y) \to c(y)) \ \land\ \forall z.(a(z) \to b(z)),\\
+    &\exists y.(b(y) \land c(y)) \ \land\ \forall z.(a(z) \to b(z)),\\
+    &\exists z.(a(z) \land b(z)) \ \land\ \forall y.(c(y) \to b(y)).
+  \end{align*}
+  They hold for 8, 40 and 40 of the 219 sets and their disjunction for 60, and by
+  Theorem~\ref{thm:boolean} the query need not hold for any other set.
+\end{itemize}
+\end{example}
 
 % =====================================================================
 \section{Rung 3: disjunction}\label{sec:r3}
@@ -973,9 +1338,12 @@ the two steps can be merged: $\exists\bar y.(e(\bar z) \land \psi_1) \lor
 \exists\bar y.(e(\bar z) \land \psi_2)$ is equivalent to
 $\exists\bar y.(e(\bar z) \land (\psi_1 \lor \psi_2))$, and the calculus types the disjunction
 under the common witness. If $\psi_1$ and $\psi_2$ are literals, the result is a forward tree
-query again, and its type is best. I have not examined how far merging goes in general. The
-best lower type of every program of this rung is computable, by a decision procedure for
-guarded formulas (\C, Proposition~6).
+query again, and its type is best. I have not examined how far merging goes in general.
+Lemma~\ref{lem:grown}(c) holds on this rung, so the grown databases are the worst databases
+here as well. In a thin database $x$ has one successor, which is in $c$ or not, and that is
+Example~\ref{ex:disj}. But I have no closed form for the best lower type of a disjunction
+beyond Proposition~\ref{prop:disjtree}. It is computable, by a decision procedure for guarded
+formulas (\C, Proposition~6).
 
 % =====================================================================
 \section{Rung 4: equality}\label{sec:r4}
@@ -1156,6 +1524,49 @@ The third case is the shared tuple of Example~\ref{ex:back}, now between two vis
 variables. It is \C, Example~8. Solving also depends on where the quantifiers stand: it
 reaches an equality only where it is a conjunct beside the other occurrences of its hidden
 variable (\C, Section~3).
+
+Folding repairs the loss of the third case. A conjunctive query without equalities is a
+program of rung~2, and Theorem~\ref{thm:cq} gives its best lower types there. With equalities
+in the abstract models they are put together as follows.
+
+\begin{proposition}\label{prop:eqfold}
+Let $\varphi$ be a conjunctive query without equalities and $V \subseteq \fv(\varphi)$. For
+an equivalence $\varepsilon$ on $V$ let $\varphi_\varepsilon$ be $\varphi$ with every visible
+variable replaced by a representative of its class, and let $\lambda_\varepsilon$ be the best
+lower type of $\varphi_\varepsilon$ over the representatives that Theorem~\ref{thm:cq} gives,
+or $\bot$ if an atom of $\varphi_\varepsilon$ has the same variable in two columns. Then
+\[
+  \bigor_{\varepsilon}\ \Bigl(\,\bigand_{(x,y) \in \varepsilon} x \doteq y \ \land\ \lambda_\varepsilon\Bigr)
+\]
+is a best lower type of $\varphi$ over $V$ for the abstract models with equalities.
+\end{proposition}
+\begin{proof}
+Let $m = (\alpha,\varepsilon,A) \in \Cs_V$, and let $\alpha_\varepsilon$ be $\alpha$ on the
+representatives. We show that $m \in \must_V(\varphi)$ iff
+$(\alpha_\varepsilon,A) \models \lambda_\varepsilon$. Let $\lambda_\varepsilon$ hold, and let
+$\Ic,\sigma$ have the abstract model $m$. Then $\lambda_\varepsilon$ holds under $\sigma$, and
+it is a lower type of $\varphi_\varepsilon$, so the projection of $\varphi_\varepsilon$ holds
+under $\sigma$. As $\sigma$ gives the variables of a class one value, the projection of
+$\varphi$ holds as well. Conversely let $\lambda_\varepsilon$ fail. By Theorem~\ref{thm:cq}, or by
+Lemma~\ref{lem:grown} if an atom of $\varphi_\varepsilon$ has the same variable twice, there
+are a database and an assignment $\sigma'$ of the representatives with the abstract model
+$(\alpha_\varepsilon,A)$ that sends them to different elements and falsifies the projection of
+$\varphi_\varepsilon$. Let $\sigma$ give every visible variable the value of its
+representative. It has the abstract model $m$ and falsifies the projection of $\varphi$.
+
+Now let $m \in \must_V(\varphi)$. Then the disjunct for $\varepsilon$ holds in $m$. Conversely,
+if the disjunct for some $\varepsilon'$ holds in $m$, then $\varepsilon' \subseteq \varepsilon$
+and $(\alpha,\varepsilon',A) \in \must_V(\varphi)$, so $m \in \must_V(\varphi)$ by
+Lemma~\ref{lem:canonical}(b).
+\end{proof}
+
+For the join of Example~\ref{ex:eq}, the folding is degenerate if $x$ and $y$ are different
+classes, and $\varphi_\varepsilon$ is $\exists z.\,e(x,z)$ if they are one. So the type of the
+proposition is $x \doteq y \land a(x)$, the best lower type that was found there. The
+disjunction ranges over all equivalences on $V$, so it is small only if $V$ is. A conjunctive
+query with equalities reduces to this case: an equality with a hidden side is solved, and an
+equality between two visible variables holds exactly in the abstract models whose
+$\varepsilon$ contains it.
 
 % =====================================================================
 \section{Rung 5: definitions and recursion}\label{sec:r5}
@@ -1360,6 +1771,11 @@ By (C9), Proposition~\ref{prop:closed}, Theorem~\ref{thm:best} and Lemma~\ref{le
 types of $\tau$ contain no equality.
 \end{proof}
 
+The lower type of $\lnot\varphi(x)$ is best for every conjunctive query $\varphi(x)$ with one
+free variable, by Proposition~\ref{prop:upper}. With Theorem~\ref{thm:cq} in the place of
+Theorem~\ref{thm:best}, so is the upper type, if the lower type of $\varphi(x)$ is taken from
+its folding as in Corollary~\ref{cor:fold}.
+
 \begin{example}[what negation gains]\label{ex:neggain}
 Let $e$ have the column types $(a,b)$. For $\lnot\exists y.\,e(x,y)$ the upper type is
 $\lnot a(x)$, where the paper has $\top$. For
@@ -1402,7 +1818,7 @@ So rung~0 extends through all later rungs. Beyond it negation costs precision in
   of the program of Example~\ref{ex:back} the upper type is
   $\lnot\bigl(a(x) \land \forall z.(a(z) \to c(z))\bigr)$, and the best upper type is
   $\lnot(a(x) \land c(x))$. With the first schema of Section~\ref{sec:checks} they differ in
-  188 abstract models.
+  188 abstract models. Folding the program first removes this loss (Example~\ref{ex:again}).
 \item \emph{A type cannot say that two variables differ.} The program
   $\lnot\exists y.(y \doteq z \land y \doteq w)$ says that $z$ and $w$ are different. The set
   of abstract models in which it may hold is not closed upwards, so by
@@ -1500,18 +1916,20 @@ iteration that Example~\ref{ex:rec} lacks.
 % =====================================================================
 \section{Checks}\label{sec:checks}
 
-Two scripts in the reference implementation print what is quoted here. One of them,
-\texttt{layers\_rungs\_0\_to\_2.py}, is for Sections~\ref{sec:r0} to~\ref{sec:r2}. The other,
-\texttt{layers\_rungs\_3\_to\_7.py}, is for the later sections. Both use the calculus of~\C{}
-as implemented in \texttt{two\_sided.py}, unchanged, with three type symbols and no hierarchy,
-so with eight atoms, and with two schemas. In the
-first, $e$, $f$ and $g$ have the column types $(a,b)$, $(c,a)$ and $(b,c,a)$; it admits 219
-sets of inhabited atoms and 940 abstract models over one variable. In the second they have the
-column types $(a,b)$, $(b,a)$ and $(c,c,c)$, with 231 sets and 968 abstract models. The
-numbers below are those of the first schema. For rungs 0 to~2 the second gave the same
-results with similar numbers. Every statement in the two lists, except the one on the open
-question, is an assertion of a script.
-For rungs 0 to~2:
+Three scripts in the reference implementation print what is quoted here. The first,
+\texttt{layers\_rungs\_0\_to\_2.py}, is for Sections~\ref{sec:r0} to~\ref{sec:loses}. The
+second, \texttt{layers\_folding.py}, is for Sections~\ref{sec:thin} to~\ref{sec:allcq} and for
+Proposition~\ref{prop:eqfold}. The third, \texttt{layers\_rungs\_3\_to\_7.py}, is for the
+later sections. All three use the calculus of~\C{} as implemented in \texttt{two\_sided.py},
+unchanged, with three type symbols and no hierarchy, so with eight atoms. The first and the
+third script use two schemas. In the first schema, $e$, $f$ and $g$ have the column types
+$(a,b)$, $(c,a)$ and $(b,c,a)$; it admits 219 sets of inhabited atoms and 940 abstract models
+over one variable. In the second they have the column types $(a,b)$, $(b,a)$ and $(c,c,c)$,
+with 231 sets and 968 abstract models. The numbers below are those of the first schema. For
+rungs 0 to~2 the second gave the same results with similar numbers. Every statement in the
+three lists is an assertion of a script, except the counts of the two searches for finite
+databases.
+For rungs 0 to~2, up to Section~\ref{sec:loses}:
 \begin{itemize}
 \item \emph{Propositions~\ref{prop:r0} and~\ref{prop:atom}.} For 150 random programs of
   rung~0, the program, the two closed forms and the two types of the calculus agreed at all
@@ -1545,15 +1963,84 @@ For rungs 0 to~2:
   $\lo(\tau)$ and implied $a(x) \land c(x)$, and each of the 692 models outside
   $a(x) \land c(x)$ was refuted by the database that the example describes. In
   Example~\ref{ex:sib} the query held in all 3,200 random databases that were tried for the 80
-  sets of atoms. For the cycle, the query failed at all 1,880 elements of the databases with
-  two copies.
-\item \emph{The open question.} For 393 random tree queries with two or three atoms that are
-  forward from every root, and for 1,521 sets of atoms outside the type of
-  Proposition~\ref{prop:boolean}, a search through random databases with these inhabited
-  atoms found one in which the query fails: among the first 400 databases for all sets but
-  one, and among 20,000 more for that one. For the second schema it found one among the first
-  400 for all 1,753 sets that were tried, for 408 queries.
+  sets of atoms. For the first cycle of Example~\ref{ex:cycles}, the query failed at all 1,880
+  elements of the databases with two copies.
+\item \emph{Theorem~\ref{thm:boolean}, finite databases.} For 393 random tree queries with two
+  or three atoms that are forward from every root, and for 1,521 sets of atoms outside the
+  type of Proposition~\ref{prop:boolean}, a search through random databases with these
+  inhabited atoms found a finite one in which the query fails: among the first 400 databases
+  for all sets but one, and among 20,000 more for that one. For the second schema it found
+  one among the first 400 for all 1,753 sets that were tried, for 408 queries.
 \end{itemize}
+
+For Sections~\ref{sec:thin} to~\ref{sec:allcq} the second script uses three schemas: $e$ and
+$f$ of the first schema alone, which admit the same 219 sets; $e$ and $f$ with the column
+types $(a,a)$ and $(a,b)$; and the first schema with $g$. The numbers are those for the first
+of the three. The random queries are in flat form, with up to four atoms, and most of them
+have a cycle.
+\begin{itemize}
+\item \emph{Lemmas~\ref{lem:grown} and~\ref{lem:fold}.} A thin database for given roots is
+  grown around the roots as deep as a match can reach, and its tuples below that are
+  completed with spare elements. For 300 queries, each with a root, the query held at the root
+  exactly if its folding was not degenerate and held there. The same was true at the roots of
+  1,314 grown databases that were built over random databases as in
+  Lemma~\ref{lem:grown}(b), and where the query held, the folding held at the image of the
+  root.
+\item \emph{Theorem~\ref{thm:cq} and Corollary~\ref{cor:fold}.} Of 400 random queries with one
+  or two visible variables, 300 fall under part~(a): 219 by a cycle, 33 by two visible
+  variables in a component, and 27 and 21 by a degenerate folding, with a repeated argument
+  and with two visible variables in a class. In all 7,335 abstract models that were tried
+  for them, the query failed at the roots of a thin database. The other 100 fold to forests
+  of tree queries. For these the calculus on the folding agreed with the closed forms in all
+  1,832 abstract models, the closed forms implied the query at the 322 assignments in random
+  databases at which they held, and in each of the 1,492 models outside them the query failed
+  at the roots of a thin database that follows the path of Theorem~\ref{thm:best}. The same
+  held for 300 queries that were made from folded queries by copying atoms, which adds steps
+  back and cycles: the script found the folding again, and it refuted the query in all 4,482
+  of the 5,550 abstract models that are outside the closed forms.
+\item \emph{Proposition~\ref{prop:cycle}.} For 287 of these queries, with a cycle and up to
+  five atoms, the lower type of the calculus was false in all 5,942 abstract models that were
+  tried. The best lower type holds in 49 of them.
+\item \emph{Theorem~\ref{thm:boolean}.} Of 400 queries without a visible variable, 54 have a
+  folding that is degenerate or has a cycle, and they had no match in 108 grown databases.
+  The other 346 fold to tree queries. For them and for 2,768 sets of atoms, drawn from all
+  admissible sets, three things agreed: the type in the form of~($*$), the lower type of the
+  calculus, and a decision procedure that uses neither and is described below. The type held
+  for 977 sets, and there the query held in all 1,954 random databases that were tried. For
+  1,240 of the other sets some node is fitted by no atom. For the rest the rule of the proof
+  was applied to one to four pairs of open edges. None of the 1,172 grown databases that it
+  gave, each three levels deeper than the query has atoms, had a match; 915 of them belong to
+  Case~1 and 257 to Case~3. A search through 300 random databases found a finite database
+  without a match for 129 of the 131 sets for which it was run.
+\item \emph{The decision procedure.} By Lemma~\ref{lem:grown}(c) it is enough to look at
+  grown databases. By Lemma~\ref{lem:fold}(c) a match of a separated tree query in one of
+  them has a topmost element, and below it every atom lies in a tuple that was made by the
+  image of the variable through which the atom is reached. A state is an atom, the column in
+  which an element was made, and a set of parts of the query that must not match downwards at
+  the element. The procedure computes the greatest set of states from which the atoms in the
+  tuples that the element makes can be chosen so that these parts fail, the query fails from
+  every root, and the new elements are in such states again. The query must hold iff the
+  state of some root is not in this set. For a single root the procedure agreed with the
+  closed form in all 40,319 cases. On a variant of Example~\ref{ex:disj} without a visible
+  variable, the disjunction of ``some $a$ in $c$ has a successor in $c$'' and ``some $a$ in
+  $c$ has a successor outside $c$'', it found that the disjunction must hold for 184 of the
+  219 sets, and that for 100 of these neither disjunct must hold.
+\item \emph{Proposition~\ref{prop:eqfold}.} For 45 queries with two visible variables that
+  the folding identifies, the query failed at two different roots of a thin database in all
+  2,378 abstract models. For these and other queries, 141 in all, the two visible variables
+  were then made one, and the checks of Theorem~\ref{thm:cq} were repeated: 82 queries fall
+  under part~(a) and failed in all 1,213 models, and for the 59 others the query was refuted
+  in all 680 of the 877 models that are outside the closed forms.
+\item \emph{Examples.} The types and numbers in Examples~\ref{ex:cycles} and~\ref{ex:again}
+  are outputs of the script. For the queries with the visible variable $x$, every abstract
+  model outside the best lower type was refuted by a thin database. For the three queries
+  without a visible variable, the third being the query after Theorem~\ref{thm:boolean}, the
+  decision procedure agreed with the closed form for all 219 sets, and for the third query
+  the rule of Case~3 gave 120 grown databases without a match.
+\end{itemize}
+The other two schemas gave the same results with similar numbers, the third with 150 queries
+in the place of 400. Case~2 needs an extensional with three columns and occurred 4 times
+there. One database of the third schema was not built, because it would have been too large.
 
 For rungs 3 to~7:
 \begin{itemize}
@@ -1596,7 +2083,9 @@ random programs. Proposition~\ref{prop:exact}, Theorem~\ref{thm:undec} and the t
 Examples~\ref{ex:rec} and~\ref{ex:neggain} take from~\C{} have their checks there as well.
 
 The databases in these checks are small, and the random ones are samples. The checks support
-the proofs and do not replace them, and for the open question they are evidence only.
+the proofs and do not replace them. Grown databases are infinite as a rule. The checks use
+finite pieces of them: for Theorem~\ref{thm:cq} as deep as a match can reach from a root, and
+for Theorem~\ref{thm:boolean} a few levels deeper than the query.
 
 \section*{References}
 \begin{itemize}[leftmargin=2.4em,itemsep=0.3em]

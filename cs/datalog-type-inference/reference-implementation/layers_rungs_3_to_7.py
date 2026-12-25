@@ -9,33 +9,33 @@ column types.  It is the largest database with that abstract model.
 
 The script checks, for the first schema of layers_rungs_0_to_2.py unless it says otherwise:
 
- 1. the upper type is best on rungs 3, 4 and 5 (Propositions 6, 9 and 10): for random programs
+ 1. the upper type is best on rungs 3, 4 and 5 (Propositions 7, 10 and 12): for random programs
     without negation, with disjunction, then also with equalities, then also with definitions,
     and for every set V of their free variables, the upper type holds in an abstract model
     exactly if the projection of the program to V holds in the canonical database;
- 2. rung 4 (Corollary 2): for two forward tree queries with different roots, without and with
+ 2. rung 4 (Corollary 3): for two forward tree queries with different roots, without and with
     the equality of the roots as a further conjunct, both types against the closed forms in
     the abstract models with equalities, and for every abstract model outside the lower type
     in which the equality holds, the path database with the other root at the same element or
     at a spare one;
- 3. rung 3 (Proposition 7): for forward tree queries with a common root, no two of which enter
+ 3. rung 3 (Proposition 8): for forward tree queries with a common root, no two of which enter
     the same extensional through the same column at the root, the lower type of their
     disjunction is the disjunction of the closed forms, and for every abstract model outside
     it the union of the path databases is a database in which every disjunct fails at the
     root; for disjuncts that do share such an entry, the cases in which the construction does
     not apply are counted;
- 4. rung 6 (Corollary 3): for the negation of a forward tree query, in nested and in flat
+ 4. rung 6 (Corollary 4): for the negation of a forward tree query, in nested and in flat
     form, the upper type is the negated closed form l(tree) and the lower type is the negated
     closed form u(tree);
- 5. rung 7 (Proposition 13): for a tree query and a set of inhabited atoms in which every node
+ 5. rung 7 (Proposition 15): for a tree query and a set of inhabited atoms in which every node
     other than the root has the type that the query asks of it, both closed forms and the
     query agree with the type of the root, in the abstract models and in random databases;
  6. the examples of Sections 5 to 8 of the document, on all admissible sets of atoms: the
-    disjunction that the database decides (Example 4) and its merged form, the solved
-    equality, the atom with a repeated argument and the join of Example 5, the recursion
-    through a witness of Example 6 with a database for every abstract model outside its best
-    lower type, and the negated programs of Examples 7 and 8;
- 7. Proposition 8, with a schema in which a second extensional g has the column types of e:
+    disjunction that the database decides (Example 6) and its merged form, the solved
+    equality, the atom with a repeated argument and the join of Example 7, the recursion
+    through a witness of Example 8 with a database for every abstract model outside its best
+    lower type, and the negated programs of Examples 9 and 10;
+ 7. Proposition 9, with a schema in which a second extensional g has the column types of e:
     the two programs have the same best lower type, and there are abstract models in which
     the first disjunction must hold and a database refutes the second.
 
@@ -318,7 +318,7 @@ def check_examples(rnd, nm):
     assert gap > 0
 
 def check_noncompositional(nm):
-    """Proposition 8, with the extensionals e and g of the same column types (a, b)."""
+    """Proposition 9, with the extensionals e and g of the same column types (a, b)."""
     W = ttc.W; a, b, c = (W.sym[k] for k in 'abc'); S = R.SCHEMA; sets = R.all_sets()
     t1 = ((), (('e', 0, (((c,), ()),)),))                               # ex y. (e(x,y) & c(y))
     t2 = ((), (('e', 0, (((c,), ()),)), ('g', 0, (((c,), ()),))))       # ... & ex y'. (g(x,y') & c(y'))
@@ -335,7 +335,7 @@ def check_noncompositional(nm):
             p3 = [(beta, 'e', 0, 1), (min(x for x in A if (b >> x) & 1 and (c >> x) & 1),)]
             db, s0 = union_db([p2, p3], A)
             assert satisfies_schema(db, S) and s0 not in R.sat(t2, db) and s0 not in R.sat(t3, db); refuted += 1
-    print(f"  7. Proposition 8: {same} abstract models, the two programs have the same best lower type; in {differ} of them the first "
+    print(f"  7. Proposition 9: {same} abstract models, the two programs have the same best lower type; in {differ} of them the first "
           f"disjunction must hold and the second is refuted by a database")
     assert refuted == differ
     assert differ > 0

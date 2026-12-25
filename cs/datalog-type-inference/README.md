@@ -63,14 +63,19 @@ system.
   differ in one quantifier, and the lower type is best if the tree never
   leaves an atom through a column and enters the next atom of the same
   extensional through that column. Where it does, two atoms can share a
-  tuple, and the calculus misses the best lower type. The later layers put
+  tuple, and the calculus misses the best lower type unless the query is
+  folded first. The later layers put
   the statements of the paper and the addenda in this order and add some:
   the lower type of a disjunction of such tree queries is best if the
   disjuncts enter differently at the root, the negation of such a tree query
   is typed best on both sides, and a hypothesis that contains the foreign
   keys of a tree query makes the query equivalent to the type of its root.
-  For a tree without a visible variable that meets the condition from every
-  root, it is open whether the lower type is best.
+  Conjunctive queries are complete: in a thin database, where every element
+  stands in one tuple for each of its columns, atoms that share a variable in
+  a column share their tuple, and folding the query accordingly gives its
+  best lower type in polynomial time. If a cycle survives the folding, the
+  query must hold nowhere. For a tree without a visible variable
+  the disjunction over all roots is best, which an earlier version left open.
 - `popl10-review.tex`, `popl10-addendum.tex`, `popl10-addendum-2.tex`,
   `popl10-addendum-3.tex` and `popl10-layers.tex`: the LaTeX sources. To
   rebuild a PDF, run `pdflatex` twice on its source. All five use standard
