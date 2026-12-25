@@ -52,21 +52,25 @@ system.
   joins is optional and is the expensive part of the calculus: with it, the
   time is exponential in the number of atoms of a join.
 - [popl10-layers.pdf](popl10-layers.pdf): a layered account of the type
-  system of the paper and the addenda, as a draft. It adds one feature at a
-  time, from atoms that are used one column at a time, through conjunctive
-  queries, disjunction, equality, recursion and negation, to the hierarchy as
-  a hypothesis. For each layer it says what the types and the calculus need
-  in addition, what the soundness statement becomes, and whether the upper
-  and the lower type are still best types. The first three layers, which end
-  at conjunctive queries, are worked out with proofs. On a query that is a
+  system of the paper and the addenda. It adds one feature at a time, from
+  atoms that are used one column at a time, through conjunctive queries,
+  disjunction, equality, recursion and negation, to hypotheses such as the
+  hierarchy. For each layer it gives the rules that the calculus gains, the
+  soundness statement with its proof, and whether the upper and the lower
+  type are still best types, with the reason where they are not. The layers
+  up to conjunctive queries are new in their detail. On a query that is a
   tree of atoms below a visible variable, both types have closed forms that
   differ in one quantifier, and the lower type is best if the tree never
   leaves an atom through a column and enters the next atom of the same
   extensional through that column. Where it does, two atoms can share a
-  tuple, and the calculus misses the best lower type. For a tree without a
-  visible variable that meets this condition from every root, it is open
-  whether the lower type is best. The later layers are an outline that points
-  into the paper and the addenda.
+  tuple, and the calculus misses the best lower type. The later layers put
+  the statements of the paper and the addenda in this order and add some:
+  the lower type of a disjunction of such tree queries is best if the
+  disjuncts enter differently at the root, the negation of such a tree query
+  is typed best on both sides, and a hypothesis that contains the foreign
+  keys of a tree query makes the query equivalent to the type of its root.
+  For a tree without a visible variable that meets the condition from every
+  root, it is open whether the lower type is best.
 - `popl10-review.tex`, `popl10-addendum.tex`, `popl10-addendum-2.tex`,
   `popl10-addendum-3.tex` and `popl10-layers.tex`: the LaTeX sources. To
   rebuild a PDF, run `pdflatex` twice on its source. All five use standard

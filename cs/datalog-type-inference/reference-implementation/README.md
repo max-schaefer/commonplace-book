@@ -133,14 +133,17 @@ the schema of Theorem 2 instead.
 ### Behind the layered account
 
 The statement numbers in this table are those of `popl10-layers.pdf`. The
-script uses `two_sided.py` as it is, on conjunctive queries and with abstract
-models without equalities. It runs with two schemas: `e`, `f` and `g` with
-the column types (a, b), (c, a) and (b, c, a), and with (a, b), (b, a) and
-(c, c, c). The numbers in the table are those of the first schema.
+scripts use `two_sided.py` as it is. The first is about conjunctive queries
+and abstract models without equalities, and it runs with two schemas: `e`,
+`f` and `g` with the column types (a, b), (c, a) and (b, c, a), and with
+(a, b), (b, a) and (c, c, c). The numbers in the table are those of the first
+schema. The second script is about the later layers and uses the first schema,
+and for Proposition 8 a schema in which `g` has the column types of `e`.
 
 | Script | Statement | Result | Time |
 | --- | --- | --- | --- |
 | `layers_rungs_0_to_2.py` | Propositions 1 to 5, Theorems 1 and 2, Lemmas 3 and 4, Examples 1 to 3 | For 18 atoms with random selections and every set of visible columns, the types of the calculus are those of Proposition 2 in all 306,318 abstract models of databases; in each of the 26,658 models of the upper type the program holds in the product database, and each of the 300,188 models outside the lower type is refuted by a database. On 600 random forests of tree queries, in flat and in nested form, both types agree with the closed forms of Proposition 4 in all 96,339 abstract models tried, and on 600 queries without a visible variable the lower type agrees with the disjunction over the roots. For 1,000 random forward tree queries, the path database of Theorem 2 is a database and refutes the query in each of the 31,677 abstract models outside the lower type that were tried; the same holds for chains of 2, 4, 6 and 8 atoms in every one of the 940 abstract models that lies outside it. For 490 tree queries that are not forward, the path database is no database in 1,931 of 16,560 such models. In Example 2 the best lower type holds in 188 abstract models in which the type of the calculus fails, and in Example 3 the type of the folded query holds for 80 sets of atoms for which it fails. For 393 queries without a visible variable that are forward from every root, a search finds a database that refutes the query for each of the 1,521 sets of atoms outside the lower type; this supports the question that Section 4.6 leaves open and is not an assertion of the script. | 1.5 min |
+| `layers_rungs_3_to_7.py` | Propositions 6 to 10 and 13, Corollaries 2 and 3, Examples 4 to 8 | For 300 random programs without negation on each of the layers 3, 4 and 5 and every set V of their free variables, 971, 918 and 949 pairs, the upper type holds in an abstract model with equalities exactly if the projection holds in the largest database with that abstract model, in 12,026, 11,118 and 11,725 models. For 200 pairs of forward tree queries, without and with the equality of their roots, both types agree with the closed forms in 20,932 abstract models with equalities. For 400 disjunctions of forward tree queries with different entries at the root, the lower type is the disjunction of the closed forms, and each of the 8,385 abstract models outside it is refuted by the union of the path databases; with a common entry the construction does not apply in 1,403 of 8,230 models. For 400 forward tree queries the two types of the negated query are the negated closed forms in 11,425 abstract models. For 300 tree queries and 2,270 sets of atoms that satisfy the foreign-key conditions, the query, both closed forms and the type of the root agree, in 7,096 abstract models and at 42,764 elements of random databases. In Example 4 the best lower type holds in 336 abstract models in which the type of the calculus fails, and in Example 6 in 24; in Example 8 the upper type and the best upper type differ in 188 abstract models. For Proposition 8, 336 abstract models separate the two disjunctions. | 40 s |
 
 The random tests are seeded, so repeated runs print the same numbers. Python
 3.11, 3.12 and 3.13 printed identical results for every script, except that
@@ -156,4 +159,5 @@ Theorem 2 have none, and tightness of a type is tested on sampled databases,
 which supports the statements about best types and does not prove them. In
 the layered account, best types are checked on all abstract models over eight
 atoms for single atoms and for the examples, and on samples for random
-queries.
+queries. Its soundness theorems for layers 4 to 6, its Proposition 11 and its
+Theorem 5 are statements of the third addendum and have their checks there.
