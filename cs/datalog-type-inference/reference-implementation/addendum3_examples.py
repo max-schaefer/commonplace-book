@@ -1,33 +1,39 @@
-"""The examples of the third addendum, in the order and numbering of the document, and
-Proposition 4.
+"""The examples of the third addendum, in the order and numbering of the document, with the
+paragraph on equalities in Section 3, the remark after Proposition 3, and Proposition 4.
 
-For each example the script prints the lower and the upper type that the calculus returns and
-their typings, computed with the algorithm of the second addendum.  It then compares the types
-with the truth of the program in databases that satisfy the exact-fit schema: for every set of
-at most four inhabited atoms that the schema admits, a number of random databases with up to
-three elements in each atom.  An abstract model is the atoms of the values of the free
-variables, which of them are equal, and the set of inhabited atoms.  Reported for each type:
+For each example the script prints the lower and the upper type that the calculus returns for a
+set V of visible variables, and their typings, computed with the algorithm of the second
+addendum.  It then compares the types with the closure of the program, 'exists (the free
+variables outside V). phi', in databases that satisfy the exact-fit schema: for every set of at
+most four inhabited atoms that the schema admits, a number of random databases with up to three
+elements in each atom.  An abstract model is the atoms of the values of the variables in V,
+which of them are equal, and the set of inhabited atoms.  Reported for each type:
 
     not invariant   abstract models on which the type formula takes both truth values, or on
                     which its typing and the formula disagree
-    unsound         abstract models where the lower type holds and the program fails in some
-                    database, or the program holds in some database and the upper type fails
-    not tight       abstract models where the lower type fails although the program holds in
+    unsound         abstract models where the lower type holds and the closure fails in some
+                    database, or the closure holds in some database and the upper type fails
+    not tight       abstract models where the lower type fails although the closure holds in
                     all databases tried, or the upper type holds although it holds in none;
-                    for such a model up to 600 further databases are tried first
+                    for such a model up to 600 further databases are tried first (20 in the
+                    remark after Proposition 3, where the abstract model decides the program)
 
-Expected: no type is unsound or fails to be invariant.  The types of Examples 1 to 6 and the
-lower types of Proposition 4 are tight on every abstract model, and so are the upper types of
-Examples 7 to 9.  In Example 2 the type that the paper's rule gives when it is read literally
-is unsound as an upper type.  In Examples 7, 8 and 9 the lower type that the calculus returns
-is not tight, and the lower type stated in the document is.
+Expected: no type is unsound or fails to be invariant.  The types in the paragraph on
+equalities, the types of Examples 1 to 6 and the lower types of Proposition 4 are tight on
+every abstract model, and so are the upper types of Examples 7 to 9.  The exception in the
+paragraph on equalities is the negated program with a quantifier between the equality and the
+conjunction that shares its variable: neither of its types is tight, and both are once the
+quantifier is moved out.  In Example 2 the type that the paper's rule gives when it is read
+literally is unsound as an upper type.  In the remark after Proposition 3 neither type is
+tight.  In Examples 7, 8 and 9 the lower type that the calculus returns is not tight, and the
+lower type stated in the document is.
 """
 import random, itertools
 import ttc
 from ttc import World
 from bounded import bshow, bsatisfies
 from pretty import namer
-from two_sided import (lower, upper, holds, projection_holds, fv, distinct, random_database, abstract, show,
+from two_sided import (lower, upper, holds, projection_holds, distinct, random_database, abstract, show,
                        typing_of, entails, schema_formula, conj, disj, BOT)
 
 def pool(S, rnd, per_set=40):
@@ -72,16 +78,15 @@ def verdict(counts):
 def typing_text(f, free, nm):
     return '{' + ', '.join(sorted(bshow(t, nm) for t in typing_of(f, free))) + '}'
 
-def example(title, phi, V, S, dbs, nm):
-    """Print the lower type of phi on V and, if V is all of its free variables, its upper type."""
-    V = sorted(V); lo = lower(phi, V, S)
+def example(title, phi, V, S, dbs, nm, retries=600):
+    """Print the lower and the upper type of phi on V, and how they compare with its closure."""
+    V = sorted(V); lo = lower(phi, V, S); up = upper(phi, S, V)
     print(f"  {title}")
-    n, c = compare(phi, V, lo, 'lower', dbs, S)
+    n, c = compare(phi, V, lo, 'lower', dbs, S, retries)
     print(f"    lower type on {{{', '.join(V)}}}: {show(lo, nm)}")
     print(f"      typing {typing_text(lo, V, nm)}; {verdict(c)} ({n} abstract models)")
-    if set(V) != set(fv(phi)): return lo, None
-    up = upper(phi, S); n, c = compare(phi, V, up, 'upper', dbs, S)
-    print(f"    upper type: {show(up, nm)}")
+    n, c = compare(phi, V, up, 'upper', dbs, S, retries)
+    print(f"    upper type on {{{', '.join(V)}}}: {show(up, nm)}")
     print(f"      typing, with the schema, {typing_text(conj(up, schema_formula(S)), V, nm)}; {verdict(c)}")
     return lo, up
 
@@ -106,6 +111,22 @@ if __name__ == "__main__":
     example("ex y. e(x,y)", p1, {'x'}, S, dbs, nm)
     example("~ex y. e(x,y)", ('not', p1), {'x'}, S, dbs, nm)
 
+    print("Equalities (the paragraph in Section 3)")
+    q1 = ('ex', 'y', ('and', lit('y', c), ('eq', 'x', 'y')))
+    example("ex y. c(y) & x = y", q1, {'x'}, S, dbs, nm)
+    example("~ex y. c(y) & x = y", ('not', q1), {'x'}, S, dbs, nm)
+    example("e(x,x), that is ex x'. e(x,x') & x = x'", distinct(E('x', 'x')), {'x'}, S, dbs, nm)
+    example("e(x,x) with x hidden", distinct(E('x', 'x')), set(), S, dbs, nm)
+    example("~e(x,x)", ('not', distinct(E('x', 'x'))), {'x'}, S, dbs, nm)
+    example("x = y & c(x)", ('and', ('eq', 'x', 'y'), lit('x', c)), {'x', 'y'}, S, small, nm)
+    example("x = y & c(x), projected", ('and', ('eq', 'x', 'y'), lit('x', c)), {'y'}, S, dbs, nm)
+    q2 = ('ex', 'y', ('and', lit('y', c), ('ex', 'z', ('and', ('eq', 'x', 'y'), lit('z', a)))))
+    q3 = ('ex', 'y', ('ex', 'z', ('and', ('and', lit('y', c), ('eq', 'x', 'y')), lit('z', a))))
+    example("ex y. c(y) & ex z. (x = y & a(z)), with a quantifier in between", q2, {'x'}, S, dbs, nm)
+    example("~ex y. c(y) & ex z. (x = y & a(z))", ('not', q2), {'x'}, S, dbs, nm)
+    example("ex y,z. c(y) & x = y & a(z), with the quantifier moved out", q3, {'x'}, S, dbs, nm)
+    example("~ex y,z. c(y) & x = y & a(z)", ('not', q3), {'x'}, S, dbs, nm)
+
     print("Example 2: the counterexample of the review")
     p2 = distinct(('not', ('def', 'r', ('p',), E('p', 'p'), ('rel', 'r', ('x',)))))
     example("~[r(p) == e(p,p)] r(x)", p2, {'x'}, S, dbs, nm)
@@ -120,6 +141,10 @@ if __name__ == "__main__":
         phi = ('ex', 'y', ('and', E('x', 'y'), lit('y', t)))
         lo = lower(phi, {'x'}, S); n, counts = compare(phi, {'x'}, lo, 'lower', dbs, S)
         print(f"    lower type {show(lo, nm)}: {verdict(counts)}")
+
+    print("After Proposition 3: an equality without a variable of its own, under a negation")
+    example("~ex y. y = z & y = w", ('not', ('ex', 'y', ('and', ('eq', 'y', 'z'), ('eq', 'y', 'w')))), {'w', 'z'}, S, small, nm,
+            retries=20)
 
     print("Example 3: joins")
     p3a = ('ex', 'y', ('and', E('x', 'y'), lit('y', c)))

@@ -2,35 +2,53 @@
 
 Each variant below changes one rule of the calculus into a plausible rule that is not sound, by
 replacing one piece of the source text of two_sided.py.  The check of addendum3_soundness.py,
-part (1), is then run with the changed module, on 400 random programs and on 300 programs that
-define a binary relation and use its projections, with 12 databases each.  The last variant
-changes the replacement of relations by their bodies and is run through part (2).
+part (1), is then run with the changed module, on 400 random programs, on 300 programs that
+define a binary relation and use its projections, and on 300 programs with many equalities,
+with 12 databases each.  The last variant changes the replacement of relations by their bodies
+and is run through part (2).
 
-Expected: with the rules as they are, no violation; every one of the eleven variants of the
+Expected: with the rules as they are, no violation; every one of the seventeen variants of the
 rules produces violations; the variant of the replacement changes the truth value of the
 hand-made case of part (2).  The random programs of part (2) do not notice that variant.
 """
 import os, time, types
 import two_sided
-from addendum3_soundness import run, inlining
+from addendum3_soundness import run, inlining, EQUALITIES
 
 SOURCE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'two_sided.py')).read()
 
 VARIANTS = [
-    ("(L3), an extensional with two visible columns: the conjunction of their column types",
-     "            return ('ex', z, ('lit', z, S[f[1]][0]))\n        return BOT\n",
-     "            return ('ex', z, ('lit', z, S[f[1]][0]))\n"
-     "        return conj_all(('lit', args[i], S[f[1]][i]) for i in W)\n"),
-    ("(L3), a relation variable: the lower relation of the mirrored columns",
-     "        if k == 'rel': return ('rel', (f[1], W), tuple(args[i] for i in W))\n",
+    ("(T1), a literal of a hidden variable: true",
+     "        return g if g[1] in V else exists([g[1]], g)\n",
+     "        return g if g[1] in V else TOP\n"),
+    ("(T3), an extensional with two fixed columns: the conjunction of their column types",
+     "        if len(W) >= 2: return BOT\n",
+     "        if len(W) >= 2: return exists(tied, conj_all(('lit', args[i], S[f[1]][i]) for i in W))\n"),
+    ("(T3), a relation variable: the lower relation of the mirrored columns",
+     "        if k == 'rel': return exists(tied, ('rel', (f[1], W), tuple(args[i] for i in W)))\n",
      "        if k == 'rel':\n"
-     "            return ('rel', (f[1], tuple(sorted(len(args) - 1 - i for i in W))), tuple(args[i] for i in W))\n"),
-    ("(L3), a relation variable with no visible column: true",
-     "        if k == 'rel': return ('rel', (f[1], W), tuple(args[i] for i in W))\n",
-     "        if k == 'rel': return TOP if not W else ('rel', (f[1], W), tuple(args[i] for i in W))\n"),
-    ("(L6): shared hidden variables are not made visible",
-     "        res = exists(Z, conj_all(lower(c, V | Z, S, memo) for c in cs))            # (L6)\n",
-     "        res = conj_all(lower(c, V, S, memo) for c in cs)\n"),
+     "            mirrored = tuple(sorted(len(args) - 1 - i for i in W))\n"
+     "            return exists(tied, ('rel', (f[1], mirrored), tuple(args[i] for i in W)))\n"),
+    ("(T3), a relation variable with no fixed column: true",
+     "        if k == 'rel': return exists(tied, ('rel', (f[1], W), tuple(args[i] for i in W)))\n",
+     "        if k == 'rel': return TOP if not W else exists(tied, ('rel', (f[1], W), tuple(args[i] for i in W)))\n"),
+    ("(T3): a hidden variable in two columns does not fix them",
+     "if x in V or args.count(x) > 1)     # the fixed columns\n",
+     "if x in V)\n"),
+    ("(T6), solving: an equality between two visible variables is solved as well",
+     "        if x in V and y in V: left.append(c); continue\n",
+     ""),
+    ("(T6), solving: the equality is removed and nothing is renamed",
+     "        for v, w in list(ren.items()):\n"
+     "            if w == y: ren[v] = x\n"
+     "        ren[y] = x\n",
+     ""),
+    ("(T6), solving: the visible side is renamed to the hidden one",
+     "        if y in V: x, y = y, x                                   # now y is hidden\n",
+     "        if x in V: x, y = y, x\n"),
+    ("(T6): shared hidden variables are not made visible",
+     "        res = exists(Z, conj_all(bound(side, c, V | Z, S, ren, memo) for c in cs))\n",
+     "        res = conj_all(bound(side, c, V, S, ren, memo) for c in cs)\n"),
     ("(W): the witness is quantified existentially",
      "                    if y != x: body = disj(('lit', y, ttc.W.neg(types[l])), body)\n"
      "                term = conj(('lit', x, types[j]), forall(Y, body))\n",
@@ -40,21 +58,23 @@ VARIANTS = [
      "                if any(y in V for y in args if y != x): continue\n",
      ""),
     ("(W): the other conjuncts typed with the witnesses hidden",
-     "                body = only_typed(lower(rest, V | set(args), S, memo), set(Y))\n",
-     "                body = only_typed(lower(rest, V | {x}, S, memo), set(Y))\n"),
-    ("U(not chi): the negated upper type of chi, as in the paper's rule read literally",
-     "    if k == 'not': return neg(replace_eq(lower(f[1], fv(f[1]), S), BOT))\n",
-     "    if k == 'not': return neg(replace_eq(upper(f[1], S), TOP))\n"),
-    ("U(not chi): equalities of the lower type replaced by 'true'",
-     "neg(replace_eq(lower(f[1], fv(f[1]), S), BOT))",
-     "neg(replace_eq(lower(f[1], fv(f[1]), S), TOP))"),
-    ("(L7): equalities of the upper type replaced by 'false'",
-     "neg(replace_eq(upper(f[1], S), TOP))",
-     "neg(replace_eq(upper(f[1], S), BOT))"),
-    ("one-point rule: the equality is dropped and nothing is substituted",
-     "            rest = (rename(c, {y: z}) for c in cs[:i] + cs[i + 1:])\n"
-     "            f = conj_all(TOP if (c[0] == 'eq' and c[1] == c[2]) else c for c in rest)\n",
-     "            f = exists([y], conj_all(cs[:i] + cs[i + 1:]))\n"),
+     "                body = only_typed(bound('L', rest, V | set(args), S, ren, memo), set(Y))\n",
+     "                body = only_typed(bound('L', rest, V | {x}, S, ren, memo), set(Y))\n"),
+    ("(W): a witness term also for an atom with a hidden variable in two columns",
+     "            if len(set(args)) < len(args): continue\n",
+     ""),
+    ("(T7), the upper type: the negated upper type, as in the paper's rule read literally",
+     "        if side == 'U': inner = replace_eq(bound('L', f[1], A, S, ren, memo), BOT)\n",
+     "        if side == 'U': inner = replace_eq(bound('U', f[1], A, S, ren, memo), TOP)\n"),
+    ("(T7), the upper type: equalities of the lower type replaced by 'true'",
+     "replace_eq(bound('L', f[1], A, S, ren, memo), BOT)",
+     "replace_eq(bound('L', f[1], A, S, ren, memo), TOP)"),
+    ("(T7), the lower type: equalities of the upper type replaced by 'false'",
+     "        else: inner = replace_eq(bound('U', f[1], A, S, ren, memo), TOP)\n",
+     "        else: inner = replace_eq(bound('U', f[1], A, S, ren, memo), BOT)\n"),
+    ("(T7): the hidden variables of the negated formula stay hidden",
+     "        A = frozenset(inst(v) for v in fv(f[1]))\n",
+     "        A = V\n"),
 ]
 
 REPLACEMENT = ("a body put under a quantifier for one of its variable names, without renaming",
@@ -72,13 +92,15 @@ def variant(old, new):
     return module
 
 def violations(calc):
-    a = run(400, 12, 1, calc=calc); b = run(300, 12, 3, definitions=True, calc=calc)
-    return a['bad_upper'] + b['bad_upper'], a['bad_lower'] + b['bad_lower']
+    runs = [run(400, 12, 1, calc=calc), run(300, 12, 3, definitions=True, calc=calc),
+            run(300, 12, 4, calc=calc, mix=EQUALITIES)]
+    return sum(n['bad_upper'] for n in runs), sum(n['bad_lower'] for n in runs)
 
 if __name__ == "__main__":
     t0 = time.time()
     up, lo = violations(two_sided)
-    print(f"the rules as they are: {up} violations of 'phi implies U(phi)', {lo} of 'L_V(phi) implies the projection'")
+    print(f"the rules as they are: {up} violations of 'the closure implies the upper type', "
+          f"{lo} of 'the lower type implies the closure'")
     caught = 0
     for name, old, new in VARIANTS:
         up, lo = violations(variant(old, new)); caught += (up + lo) > 0

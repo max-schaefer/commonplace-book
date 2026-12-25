@@ -28,11 +28,11 @@ def nodes(f):
 
 if __name__ == "__main__":
     ttc.W = World(['a', 'b']); W = ttc.W; a, b = W.sym['a'], W.sym['b']; S = {'e': (a, b)}
-    applied = [0]; rules = two_sided.lower_rules
-    def counting(f, V, S, memo):
-        applied[0] += 1
-        return rules(f, V, S, memo)
-    two_sided.lower_rules = counting
+    applied = [0]; rules = two_sided.bound_rules
+    def counting(side, f, V, S, ren, memo):
+        applied[0] += side == 'L'
+        return rules(side, f, V, S, ren, memo)
+    two_sided.bound_rules = counting
     print(f"k = 3: {show(two_sided.lower(chain(3), {'x'}, S), namer())}")
     for k in range(2, 17, 2):
         applied[0] = 0; t0 = time.time(); lo = two_sided.lower(chain(k), {'x'}, S); with_w = applied[0]

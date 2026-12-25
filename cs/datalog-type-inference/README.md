@@ -39,7 +39,10 @@ which bound a program from below.
   from below. The addendum gives a calculus that computes, for a program and
   a set of its variables, a type program that is contained in the projection
   of the program to these variables, and that types a negation by the negated
-  lower type of its body. It proves the calculus sound. The calculus is exact
+  lower type of its body. Both types carry an index, which holds the variables
+  that the program is projected to and the equalities that the calculus has
+  solved, so the program is never rewritten. The addendum proves the calculus
+  sound. The calculus is exact
   for programs that use their extensionals one column at a time, and for a
   join along a foreign key that the hierarchy knows, which makes such joins
   removable. It is not optimal in general: best lower types are not
