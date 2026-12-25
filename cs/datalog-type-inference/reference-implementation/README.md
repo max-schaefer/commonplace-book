@@ -3,8 +3,9 @@
 A small Python model of Sections 3–5 of the paper, of the repaired saturation
 algorithm of the addendum, of its extension with emptiness constraints in the
 second addendum and of the lower types of the third addendum, with the scripts
-that produced the counterexamples and checks quoted in the review and the
-three addenda. Below, "the addendum" is the first one, `popl10-addendum.pdf`.
+that produced the counterexamples and checks quoted in the review, the three
+addenda and the layered account `popl10-layers.pdf`. Below, "the addendum" is
+the first one, `popl10-addendum.pdf`.
 
 It needs Python 3 and nothing beyond the standard library.
 
@@ -129,14 +130,30 @@ the schema of Theorem 2 instead.
 | `addendum3_cost.py` | Section 3, cost | For the chain of k joins `e(x,y1) & e(y1,y2) & ...` with only x visible, the rules are applied 2^k − 1 times for k = 2, 4, ..., 16, and the lower type has 5k − 4 nodes. Without the witness rule they are applied k + 1 times, and the lower type is `false`. | 15 s |
 | `addendum3_recursion_limits.py` | Theorem 2 | The rules of the proof, evaluated on a segment of the chain for four counter machines, derive exactly the configurations of a direct simulation, and the halting state for the two machines that halt. In 3,000 random finite databases with the schema of the theorem, each of the 6,713 elements of `a` reaches a cycle. | 4 s |
 
+### Behind the layered account
+
+The statement numbers in this table are those of `popl10-layers.pdf`. The
+script uses `two_sided.py` as it is, on conjunctive queries and with abstract
+models without equalities. It runs with two schemas: `e`, `f` and `g` with
+the column types (a, b), (c, a) and (b, c, a), and with (a, b), (b, a) and
+(c, c, c). The numbers in the table are those of the first schema.
+
+| Script | Statement | Result | Time |
+| --- | --- | --- | --- |
+| `layers_rungs_0_to_2.py` | Propositions 1 to 5, Theorems 1 and 2, Lemmas 3 and 4, Examples 1 to 3 | For 18 atoms with random selections and every set of visible columns, the types of the calculus are those of Proposition 2 in all 306,318 abstract models of databases; in each of the 26,658 models of the upper type the program holds in the product database, and each of the 300,188 models outside the lower type is refuted by a database. On 600 random forests of tree queries, in flat and in nested form, both types agree with the closed forms of Proposition 4 in all 96,339 abstract models tried, and on 600 queries without a visible variable the lower type agrees with the disjunction over the roots. For 1,000 random forward tree queries, the path database of Theorem 2 is a database and refutes the query in each of the 31,677 abstract models outside the lower type that were tried; the same holds for chains of 2, 4, 6 and 8 atoms in every one of the 940 abstract models that lies outside it. For 490 tree queries that are not forward, the path database is no database in 1,931 of 16,560 such models. In Example 2 the best lower type holds in 188 abstract models in which the type of the calculus fails, and in Example 3 the type of the folded query holds for 80 sets of atoms for which it fails. For 393 queries without a visible variable that are forward from every root, a search finds a database that refutes the query for each of the 1,521 sets of atoms outside the lower type; this supports the question that Section 4.6 leaves open and is not an assertion of the script. | 1.5 min |
+
 The random tests are seeded, so repeated runs print the same numbers. Python
 3.11, 3.12 and 3.13 printed identical results for every script, except that
 `review_repair_random.py` was run with 3.13 only.
 
-These checks support the proofs in the three addenda and do not replace them.
+These checks support the proofs in the three addenda and in the layered
+account and do not replace them.
 In the addendum, the upper bounds of Section 6 and the EXPTIME-hardness
 argument of Theorem 10 have no mechanical check. In the second addendum,
 Propositions 1, 2 and 3(d) and the complexity classes of Theorem 5 have none.
 In the third addendum, Propositions 1, 2 and 6 and the undecidability in
 Theorem 2 have none, and tightness of a type is tested on sampled databases,
-which supports the statements about best types and does not prove them.
+which supports the statements about best types and does not prove them. In
+the layered account, best types are checked on all abstract models over eight
+atoms for single atoms and for the examples, and on samples for random
+queries.

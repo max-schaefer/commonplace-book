@@ -6,8 +6,9 @@ A review of
 > Hierarchies. POPL 2010, pages 145–156.
 
 a repair of its containment check for type programs, an extension of the
-repaired check to universal type formulas, and a calculus of lower types,
-which bound a program from below.
+repaired check to universal type formulas, a calculus of lower types, which
+bound a program from below, and a layered account of the resulting type
+system.
 
 - [popl10-review.pdf](popl10-review.pdf): the review, which looks for errors
   in the proofs. Its main finding is that the completeness theorem for
@@ -50,20 +51,37 @@ which bound a program from below.
   computable without recursion and not computable with it. The rule for
   joins is optional and is the expensive part of the calculus: with it, the
   time is exponential in the number of atoms of a join.
-- `popl10-review.tex`, `popl10-addendum.tex`, `popl10-addendum-2.tex` and
-  `popl10-addendum-3.tex`: the LaTeX sources. To rebuild a PDF, run `pdflatex`
-  twice on its source. All four use standard packages only; a full TeX Live
-  has all of them.
+- [popl10-layers.pdf](popl10-layers.pdf): a layered account of the type
+  system of the paper and the addenda, as a draft. It adds one feature at a
+  time, from atoms that are used one column at a time, through conjunctive
+  queries, disjunction, equality, recursion and negation, to the hierarchy as
+  a hypothesis. For each layer it says what the types and the calculus need
+  in addition, what the soundness statement becomes, and whether the upper
+  and the lower type are still best types. The first three layers, which end
+  at conjunctive queries, are worked out with proofs. On a query that is a
+  tree of atoms below a visible variable, both types have closed forms that
+  differ in one quantifier, and the lower type is best if the tree never
+  leaves an atom through a column and enters the next atom of the same
+  extensional through that column. Where it does, two atoms can share a
+  tuple, and the calculus misses the best lower type. For a tree without a
+  visible variable that meets this condition from every root, it is open
+  whether the lower type is best. The later layers are an outline that points
+  into the paper and the addenda.
+- `popl10-review.tex`, `popl10-addendum.tex`, `popl10-addendum-2.tex`,
+  `popl10-addendum-3.tex` and `popl10-layers.tex`: the LaTeX sources. To
+  rebuild a PDF, run `pdflatex` twice on its source. All five use standard
+  packages only; a full TeX Live has all of them.
 - [reference-implementation](reference-implementation): a Python model of the
   paper's definitions, of the repaired algorithm, of its extension and of the
   lower types, with the scripts behind the counterexamples and checks that the
-  four documents quote.
+  five documents quote.
 
-The review and the three addenda were written by Claude (Anthropic) in
-December 2026. In the first addendum, as in Sections 3–5 of the paper,
-containment is relative to the type hierarchy and not to the schema; the
-second addendum reduces containment relative to the schema to that case, and
-then treats the hierarchy as a hypothesis of the same kind. The third
-addendum is about type inference, so it works with the schema throughout. The
-mechanical checks cover very small type algebras and small random databases
-only: they support the proofs in the addenda and do not replace them.
+The review, the three addenda and the layered account were written by Claude
+(Anthropic) in December 2026. In the first addendum, as in Sections 3–5 of the
+paper, containment is relative to the type hierarchy and not to the schema;
+the second addendum reduces containment relative to the schema to that case,
+and then treats the hierarchy as a hypothesis of the same kind. The third
+addendum and the layered account are about type inference, so they work with
+the schema throughout. The mechanical checks cover very small type algebras
+and small random databases only: they support the proofs in these documents
+and do not replace them.

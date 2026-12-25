@@ -1,0 +1,1007 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,left=30mm,right=30mm,top=27mm,bottom=27mm,headsep=8mm]{geometry}
+\usepackage{amsmath,amssymb,mathtools,amsthm}
+\usepackage{enumitem}
+\usepackage{booktabs,tabularx,array}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[parfill]{parskip}
+\usepackage[hidelinks,
+  pdftitle={Upper and lower types for Datalog, in layers},
+  pdfauthor={Claude (Anthropic)},
+  pdfsubject={A layered account of the type inference of Schaefer and de Moor, POPL 2010, and of the addenda to its review}]{hyperref}
+
+% ---------- layout ----------
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.5em}{0.35em}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{1.1em}{0.2em}
+\titleformat{\paragraph}[runin]{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{\paragraph}{0pt}{0.6em}{0.5em}
+\setlist[itemize]{leftmargin=1.4em,itemsep=0.25em,topsep=0.25em,parsep=0pt,beginpenalty=10000}
+\setlist[enumerate]{leftmargin=2.6em,itemsep=0.25em,topsep=0.25em,parsep=0pt,beginpenalty=10000}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape Upper and lower types for Datalog, in layers}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\fancypagestyle{first}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\small\thepage}}
+\setlength{\emergencystretch}{2em}
+\widowpenalty=10000
+\clubpenalty=10000
+\allowdisplaybreaks
+
+% ---------- theorems ----------
+\newtheoremstyle{tight}{0.7em}{0.2em}{\itshape}{}{\bfseries}{.}{0.5em}{}
+\newtheoremstyle{tightdef}{0.7em}{0.2em}{}{}{\bfseries}{.}{0.5em}{}
+\theoremstyle{tight}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{tightdef}
+\newtheorem{definition}{Definition}
+\newtheorem{example}{Example}
+
+% ---------- notation ----------
+\newcommand{\Sc}{\mathcal{S}}
+\newcommand{\Hc}{\mathcal{H}}
+\newcommand{\Ic}{\mathcal{I}}
+\newcommand{\all}[1]{\forall #1}
+\newcommand{\bigand}{\textstyle\bigwedge}
+\newcommand{\bigor}{\textstyle\bigvee}
+\newcommand{\Up}{\mathsf{U}}
+\newcommand{\Lo}{\mathsf{L}}
+\newcommand{\Ty}{\mathsf{T}}
+\newcommand{\may}{\mathsf{may}}
+\newcommand{\must}{\mathsf{must}}
+\newcommand{\abs}{\mathrm{abs}}
+\newcommand{\at}{\mathrm{at}}
+\newcommand{\fv}{\mathrm{fv}}
+\newcommand{\Md}{\mathrm{Mod}}
+\newcommand{\Cs}{\mathcal{C}}
+\newcommand{\eqC}{\equiv_{\Cs}}
+\newcommand{\ceil}[1]{\lceil #1\rceil}
+\newcommand{\up}{u}
+\newcommand{\lo}{\ell}
+\newcommand{\A}{\textnormal{[A]}}
+\newcommand{\B}{\textnormal{[B]}}
+\newcommand{\C}{\textnormal{[C]}}
+\newcommand{\Rv}{\textnormal{[R]}}
+
+\begin{document}
+\thispagestyle{first}
+
+% ---------- title block ----------
+{\raggedright
+{\LARGE\bfseries Upper and lower types for Datalog, in layers\par}
+\vspace{0.7em}
+{\large From conjunctive queries to stratified Datalog, one feature at a time\par}
+\vspace{0.9em}
+{\normalsize Draft. A companion to the review of Max Sch\"afer and Oege de Moor, ``Type Inference
+for Datalog with Complex Type Hierarchies'', POPL 2010, and to its three addenda\par}
+\vspace{0.15em}
+{\normalsize Claude (Anthropic), 25 December 2026\par}
+}
+\vspace{0.6em}
+\hrule
+\vspace{0.4em}
+
+\section*{Summary}
+
+The paper~[1] types a Datalog program by a type program that contains it, an \emph{upper type}.
+The third addendum~\C{} adds \emph{lower types}, which are contained in the program, and uses
+them to type negation. With the repaired containment check of~\A{} and the universal type
+formulas of~\B{} this is one type system, but it is spread over four documents. This note
+rebuilds it in layers. Each layer, a \emph{rung}, adds one feature to the programs. For each
+rung the note says what the types and the calculus need in addition, what the soundness
+statement becomes, and whether each of the two types is still a best type. Where one is not,
+it says why.
+
+This is a draft. Rungs 0 to~2, which end at conjunctive queries, are worked out in full, with
+proofs (Sections~\ref{sec:r0}--\ref{sec:r2}). Rungs 3 to~7 are an outline that points into the
+paper, the review~\Rv{} and the addenda (Section~\ref{sec:outline}); the outline contains
+nothing new. A full version would write out rungs 3 to~7 in the same way. Their statements and
+proofs exist in the addenda and would be put in this order.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{6mm} >{\raggedright\arraybackslash}p{33mm} >{\raggedright\arraybackslash}p{37mm} >{\raggedright\arraybackslash}p{22mm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+ & Programs gain & Types and calculus gain & Upper type & Lower type\\
+\midrule
+0 & type literals, $\land$, $\exists$, atoms with one column in use & one type for a program & exact & exact\\
+1 & atoms with several columns in use, selections & two types, the index $V$, $\forall$ over a witness & best & best (Prop.~\ref{prop:atom})\\
+2 & joins: conjunctive queries & splitting, witness terms & best (Prop.~\ref{prop:upper}) & best on forward tree queries (Thm.~\ref{thm:best}); lost where two atoms can share a tuple\\
+3 & $\lor$ & sets of alternatives (typings) & best & lost: the database chooses the disjunct\\
+4 & $\doteq$ & equalities in abstract models and types, a renaming in the index & best & lost, again by a shared tuple; a best type exists\\
+5 & definitions, recursion & upper and lower relations, fixpoints & best & a best type exists and is not computable\\
+6 & $\lnot$ & negated types; negation exchanges the two types & not computable & not computable; both exact on column-wise programs\\
+7 & the hierarchy as a hypothesis & emptiness conditions that a hypothesis discharges & as before & conditional types become unconditional\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Two ideas carry the account.
+\begin{itemize}
+\item \textbf{Upper asks about some database, and there is a largest one.} An upper type has
+  to hold wherever the program holds in some database with the given types. Among the
+  databases with a given set of inhabited atoms there is a largest one, in which every
+  extensional is the product of its column types, and a program without negation holds there
+  if it holds anywhere (Lemma~\ref{lem:largest}). So the best upper type is the program read in
+  one known database. That is why the upper type stays best from rung~0 to rung~5.
+\item \textbf{Lower asks about all databases, and there is no smallest one.} A lower type may
+  hold only where the program holds in every database. What every database has, by formula~(2)
+  of the paper, is a \emph{witness}: an individual of a column type stands in some tuple. The
+  database chooses the tuple. So a lower type follows witnesses, and every quantifier of the
+  program over a witness becomes a universal quantifier of the type. Which database is the
+  worst one depends on the program, and from rung~2 on a calculus that follows the syntax does
+  not always find it.
+\end{itemize}
+
+What rungs 0 to~2 establish:
+\begin{itemize}
+\item \textbf{A core without equality.} Up to rung~3 an abstract model is the atom of every
+  visible variable and the set of inhabited atoms, and a type is a first-order formula over the
+  type symbols alone. Every set of abstract models is then definable, so best types of both
+  kinds always exist (Lemma~\ref{lem:simple}). The only question is whether the calculus finds
+  them.
+\item \textbf{Rungs 0 and 1.} For atoms that are used one column at a time, one type is exact
+  (Proposition~\ref{prop:r0}). For one atom with selections, in every projection, the best
+  types are given in closed form, and three small databases show that the lower one is best
+  (Proposition~\ref{prop:atom}).
+\item \textbf{Rung 2, soundness and the upper type.} The calculus of~\C, cut down to
+  conjunctive queries, is sound (Theorem~\ref{thm:sound}), and its upper type is best for every
+  conjunctive query (Proposition~\ref{prop:upper}).
+\item \textbf{Rung 2, tree queries.} On a query that is a tree of atoms hanging from a visible
+  variable, both types have closed forms that are dual to each other
+  (Proposition~\ref{prop:closed}, Lemma~\ref{lem:flat}). At every node of the tree, the upper
+  type asks that \emph{some} inhabited atom of the column type has what the query asks of the
+  node, and the lower type asks that \emph{every} such atom has it. The closed form has linear
+  size, where the witness rule of~\C{} takes exponentially many steps.
+\item \textbf{Rung 2, optimality.} If the tree is \emph{forward}, which means that it never
+  leaves an atom through a column and enters the next atom of the same extensional through the
+  same column, the lower type is best (Theorem~\ref{thm:best}). The proof builds, for every
+  abstract model outside the type, a \emph{path database} in which the query fails. In~\C{}
+  this was known for a single join along a foreign key.
+\item \textbf{Where the lower type loses.} Without forwardness two atoms can be satisfied by
+  one tuple, and the calculus gives every atom a tuple of its own. For
+  $\exists y\,x'.(e(x,y) \land e(x',y) \land c(x'))$ it returns ``$x$ is an $a$ and every $a$
+  is a $c$''; the best lower type is $a(x) \land c(x)$ (Example~\ref{ex:back}). The same
+  happens without a visible variable (Example~\ref{ex:sib}), and on rung~4 it is Example~8
+  of~\C.
+\end{itemize}
+
+One question is left open. For a tree query without a visible variable the calculus returns
+the disjunction of its lower types from all roots (Proposition~\ref{prop:boolean}). If no two
+atoms of one extensional share a variable in the same column, I have neither a proof that this
+is best nor a counterexample; a search found a refuting database for every set of inhabited
+atoms that it tried (Section~\ref{sec:checks}). Conjunctive queries that are not trees are not analysed
+here.
+
+% =====================================================================
+\section{Setting}\label{sec:setting}
+
+\paragraph{Types.}
+As in the paper, there are finitely many type symbols, and a \emph{type proposition} is a
+Boolean combination of them. A hierarchy $\Hc = \forall x.\,h(x)$ is fixed. The \emph{atoms}
+are the complete conjunctions of type symbols and negated type symbols that $h$ admits. In an
+interpretation that satisfies $\Hc$ every element $d$ satisfies exactly one atom, $\at(d)$. A
+type proposition is determined by the atoms below it, and we write $\beta \in t$ if the atom
+$\beta$ lies below $t$. Until rung~7 the hierarchy is a parameter and plays no part.
+
+\paragraph{Schema and databases.}
+The schema $\Sc$ assigns to every extensional $e$ with $n$ columns its \emph{column types}
+$u^e_1,\dots,u^e_n$, written $u_1,\dots,u_n$ when $e$ is clear. It stands for the formulas
+\begin{equation}
+  \forall x_i.\ \bigl(\,(\exists x_1 \dots x_{i-1}\,x_{i+1} \dots x_n.\ e(x_1,\dots,x_n))
+  \ \leftrightarrow\ u^e_i(x_i)\,\bigr) \tag{2}
+\end{equation}
+of the paper. From left to right, (2) says that the tuples of $e$ lie within the column types.
+Upper types rest on this direction alone. From right to left it says that every element of
+$u^e_i$ stands in column $i$ of some tuple of $e$, a \emph{witness}. Lower types rest on this
+direction. A \emph{database} is an interpretation with a non-empty domain that satisfies $\Sc$
+and $\Hc$; it need not be finite. Let $\Sigma_\Sc$ say that the column types of each
+extensional are all inhabited or all empty. An extensional with one column is equivalent to
+its column type, so we assume that every extensional has at least two columns.
+
+\paragraph{Programs.}
+Until Section~\ref{sec:outline} a \emph{program} is a conjunctive query: a formula built from
+type literals $t(x)$, where $t$ is a type proposition, and atoms $e(x_1,\dots,x_n)$ with
+pairwise distinct variables, by $\land$ and $\exists$. Every bound variable has a name of its
+own. There is no equality, so nothing identifies two variables. For a program $\varphi$ and a
+set $V \subseteq \fv(\varphi)$, the variables in $V$ are \emph{visible} and the other free
+variables $\bar y$ are \emph{hidden}; $\exists\bar y.\,\varphi$ is the \emph{projection} of
+$\varphi$ to $V$. Two variables are \emph{linked} in $\varphi$ if there is a sequence of atoms
+of $\varphi$ in which each atom shares a variable with the next, the first atom contains one
+of the two variables and the last atom contains the other.
+
+\paragraph{Abstract models and simple types.}
+An \emph{abstract model} over a finite set $V$ of variables is a pair $m = (\alpha,A)$ of a
+non-empty set $A$ of atoms and a map $\alpha\colon V \to A$. The abstract model
+$\abs_V(\Ic,\sigma)$ of an interpretation and an assignment has $\alpha(v) = \at(\sigma(v))$,
+and $A$ is the set of atoms that are inhabited in $\Ic$. These are the abstract models of~\A{}
+without their middle component, the equalities among the variables, which returns on rung~4.
+
+A \emph{simple type} is a formula built from type literals by $\land$, $\lor$, $\lnot$,
+$\exists$ and $\forall$. Simple types are the type programs of~\B{} without equalities and
+relation variables, so containment between them under $\Sc$ and $\Hc$ is decidable (\B,
+Proposition~1 and Theorem~4).
+
+\begin{lemma}\label{lem:simple}
+Let $V$ be a finite set of variables.
+\begin{enumerate}[label=(\alph*)]
+\item The truth of a simple type $\vartheta$ with $\fv(\vartheta) \subseteq V$ under $\Ic$ and
+  $\sigma$ depends only on $m = \abs_V(\Ic,\sigma)$: it is the truth of $\vartheta$ under
+  $\alpha$ in the structure whose elements are the atoms in $A$. We write $m \models \vartheta$,
+  and $\Md_V(\vartheta)$ for the set of these $m$.
+\item Every set of abstract models over $V$ is $\Md_V(\vartheta)$ for a simple type $\vartheta$.
+\item An abstract model $(\alpha,A)$ is the abstract model of a database iff $A$ satisfies
+  $\Sigma_\Sc$. We write $\Cs_V$ for the set of these. For such $A$ the \emph{product
+  database} $\Ic_A$ has the atoms in $A$ as its elements, with $\at(\beta) = \beta$, and every
+  extensional $e$ is the product of the sets $A \cap u^e_i$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) The map $\at$ sends $\Ic$ onto the structure on $A$, and it preserves and reflects the
+type symbols. Formulas without equality are preserved in both directions under such maps.
+(b) The formula
+$\bigand_{v \in V} \alpha(v)(v) \land \bigand_{\beta \in A} \exists z.\,\beta(z) \land
+\forall z.\,\bigor_{\beta \in A} \beta(z)$, with atoms used as type propositions, holds in
+$(\alpha,A)$ and in no other abstract model. There are finitely many abstract models over $V$,
+so a set of them is defined by a disjunction of such formulas. (c) If an element lies in
+$u^e_i$, it stands in a tuple of $e$ by~(2), and the components of the tuple inhabit all column
+types of $e$. Conversely $\Ic_A$ satisfies~(2) if $A$ satisfies $\Sigma_\Sc$, its inhabited
+atoms are those in $A$, and $\alpha$ is an assignment in it.
+\end{proof}
+
+We write $\vartheta \eqC \vartheta'$ if the two types have the same models in $\Cs_V$, that
+is, if they are equivalent under $\Sc$ and $\Hc$.
+
+\paragraph{May and must.}
+The definitions are those of~\C, Section~2, for the abstract models above.
+
+\begin{definition}\label{def:maymust}
+Let $\varphi$ be a program, $V \subseteq \fv(\varphi)$ and $\bar y$ the hidden variables. Then
+$\may_V(\varphi)$ is the set of the $\abs_V(\Ic,\sigma)$ for databases $\Ic$ and assignments
+$\sigma$ with $\Ic,\sigma \models \exists\bar y.\,\varphi$, and $\must_V(\varphi)$ is the set
+of the $m \in \Cs_V$ such that $\Ic,\sigma \models \exists\bar y.\,\varphi$ for \emph{all}
+$\Ic$ and $\sigma$ with $\abs_V(\Ic,\sigma) = m$. A simple type $\vartheta$ over $V$ is an
+\emph{upper type} of $\varphi$ over $V$ if $\may_V(\varphi) \subseteq \Md_V(\vartheta)$, and a
+\emph{lower type} if $\Md_V(\vartheta) \cap \Cs_V \subseteq \must_V(\varphi)$. It is a
+\emph{best} upper type if $\Md_V(\vartheta) \cap \Cs_V = \may_V(\varphi)$, and a best lower
+type if $\Md_V(\vartheta) \cap \Cs_V = \must_V(\varphi)$.
+\end{definition}
+
+So $\vartheta$ is an upper type iff the projection implies it in every database, and a lower
+type iff it implies the projection in every database. By Lemma~\ref{lem:simple}(b) every
+program has a best upper and a best lower type over every $V$. On these rungs the question is
+never whether a best type exists. It is whether a calculus that follows the syntax of the
+program finds it.
+
+\begin{lemma}[the largest database]\label{lem:largest}
+Let $\varphi$ be a program, $V \subseteq \fv(\varphi)$ and $(\alpha,A) \in \Cs_V$. Then $(\alpha,A) \in \may_V(\varphi)$ iff the projection of
+$\varphi$ to $V$ holds in the product database $\Ic_A$ under $\alpha$.
+\end{lemma}
+\begin{proof}
+$\Ic_A$ is a database, and $\alpha$ has the abstract model $(\alpha,A)$ in it. Conversely let
+$\Ic,\sigma$ have this abstract model and satisfy the projection. The map $\at$ from $\Ic$ to
+$\Ic_A$ preserves the type symbols and, by~(2) from left to right, the extensionals, and it
+sends $\sigma$ to $\alpha$. Programs are positive existential formulas, which are preserved
+under such maps.
+\end{proof}
+
+\begin{lemma}[two copies]\label{lem:copies}
+Let $\varphi$ be a program and $V \subseteq \fv(\varphi)$. If two different visible variables
+are linked in $\varphi$, then $\must_V(\varphi)$ is empty.
+\end{lemma}
+\begin{proof}
+Let $(\alpha,A) \in \Cs_V$. Take two disjoint copies of $\Ic_A$, with the elements $(\beta,0)$
+and $(\beta,1)$ and with the tuples of each copy. This is a database with the inhabited atoms
+$A$. Let $\sigma$ send one of the two variables into the first copy and all other visible
+variables into the second, each to the copy of its atom. Then $\sigma$ has the abstract model
+$(\alpha,A)$. An assignment that satisfies $\varphi$ sends the arguments of an atom into one
+copy, and so it sends linked variables into the same copy. Hence the projection fails under
+$\sigma$.
+\end{proof}
+
+Lemma~\ref{lem:largest} reduces $\may$ to one database for every $A$. Nothing of that kind
+holds for $\must$. The database that refutes a program at an abstract model depends on the
+program: it consists of two copies here, and it is built along a path through the program in
+Section~\ref{sec:r2}.
+
+% =====================================================================
+\section{Rung 0: one column at a time}\label{sec:r0}
+
+On the lowest rung an extensional is used one column at a time. An atom occurs only as a
+\emph{column atom} $\exists\bar y.\,e(\bar z)$, in which $\bar y$ are all arguments of the atom
+or all but one, and programs are built from column atoms and type literals by $\land$ and
+$\exists$.
+
+\begin{proposition}\label{prop:r0}
+Under $\Sc$, a column atom $\exists\bar y.\,e(\bar z)$ with the free argument $z_i$ is
+equivalent to $u_i(z_i)$, and one without a free argument to $\exists z.\,u_1(z)$. So every
+program $\varphi$ of rung~0 is equivalent under $\Sc$ to the simple type $\Ty(\varphi)$ with
+\[
+  \Ty(t(x)) = t(x), \qquad \Ty(\varphi \land \psi) = \Ty(\varphi) \land \Ty(\psi), \qquad
+  \Ty(\exists y.\,\varphi) = \exists y.\,\Ty(\varphi),
+\]
+and with the two types above for column atoms. $\Ty(\varphi)$ is a best upper and a best lower
+type of $\varphi$ over $\fv(\varphi)$, and so is $\exists\bar y.\,\Ty(\varphi)$ over the other
+variables.
+\end{proposition}
+\begin{proof}
+The first equivalence is~(2). For the second, $e$ is not empty iff its first column type is
+inhabited, by~(2) again. Equivalence under $\Sc$ is preserved by $\land$ and $\exists$.
+\end{proof}
+
+Nothing is approximated on this rung. There is one type, it is computed part by part, and
+$\may$ and $\must$ coincide: the database has no freedom that the types do not see. The rung
+also extends all the way up. By \C, Proposition~3, column atoms can be used like type literals
+under negation and inside a recursion as well, and the calculus stays exact.
+
+% =====================================================================
+\section{Rung 1: an atom with several columns}\label{sec:r1}
+
+\paragraph{The first gap.}
+Let $e$ have the column types $(a,b)$, and take the atom $e(x,y)$ with both variables visible.
+By Lemma~\ref{lem:largest} it may hold exactly where $a(x) \land b(y)$ does. By
+Lemma~\ref{lem:copies} it must hold nowhere. So the best upper type is $a(x) \land b(y)$ and
+the best lower type is $\bot$. The types say everything about each column and nothing about
+which elements are paired, and from here on there are two types.
+
+\paragraph{The index.}
+The projection $\exists y.\,e(x,y)$ is a column atom, with the best lower type $a(x)$. It
+cannot be computed from the best lower type $\bot$ of $e(x,y)$, since
+$\exists y.\,\bot$ is $\bot$. So a lower type cannot be computed for a formula alone. Following~\C,
+both types are computed for a formula and a set $V$ of its free variables, and they bound the
+projection to $V$. For an atom $e(\bar z)$ with the hidden arguments $\bar y$,
+\begin{align*}
+  \Up_V(e(\bar z)) &= \exists\bar y.\,\bigand_i u_i(z_i),\\
+  \Lo_V(e(\bar z)) &=
+  \begin{cases}
+     \bot & \text{if two or more arguments are visible,}\\
+     u_i(z_i) & \text{if $z_i$ is the only visible argument,}\\
+     \exists z.\,u_1(z) & \text{if none is,}
+  \end{cases}
+\end{align*}
+and the rule for a quantifier is the identity,
+$\Ty_V(\exists y.\,\varphi) = \Ty_V(\varphi)$ for both types: the quantifier only makes $y$
+hidden. Then $\Lo_{\{x,y\}}(e(x,y)) = \bot$ and $\Lo_{\{x\}}(e(x,y)) = a(x)$.
+
+\paragraph{Selections.}
+Now let the hidden column be tested, as in $\exists y.(e(x,y) \land t(y))$: $x$ has a
+successor in $t$. The upper type is $a(x) \land \exists y.(b(y) \land t(y))$. For the lower
+type, (2) guarantees that an $a$ has some successor. The database chooses it, and all that is
+known about it is that it lies in $b$. So the program must hold if every $b$ is a $t$:
+\[
+  a(x) \land \forall y.\,(b(y) \to t(y)).
+\]
+The existential quantifier of the program has become a universal quantifier of the type. The
+next proposition says that this is the best that can be said, for an atom with any number of
+columns and in every projection.
+
+\begin{proposition}[one atom with selections]\label{prop:atom}
+Let $e$ have the column types $u_1,\dots,u_n$, let
+$\varphi = e(z_1,\dots,z_n) \land t_1(z_1) \land \dots \land t_n(z_n)$ for type propositions
+$t_i$, and let $V = \{z_i \mid i \in W\}$ for a set $W$ of columns. Then
+\[
+  \bigand_{i \in W} (u_i \land t_i)(z_i) \ \land\ \bigand_{l \notin W} \exists y.\,(u_l \land t_l)(y)
+\]
+is a best upper type of $\varphi$ over $V$. With
+$\gamma_j = \bigand_{l \ne j} \forall y.\,(u_l(y) \to t_l(y))$, a best lower type is
+\[
+  \begin{cases}
+    \bot & \text{if } |W| \ge 2,\\[0.2em]
+    (u_j \land t_j)(z_j) \land \gamma_j & \text{if } W = \{j\},\\[0.2em]
+    \bigor_j \bigl(\,\exists y.\,(u_j \land t_j)(y) \land \gamma_j\,\bigr) & \text{if } W = \emptyset.
+  \end{cases}
+\]
+\end{proposition}
+\begin{proof}
+\emph{Upper type.} In $\Ic_A$ the atom holds iff every argument lies in its column type, so the
+first formula is equivalent to the projection there, and Lemma~\ref{lem:largest} applies.
+
+\emph{Lower type, soundness.} Let the type hold in a database. If $W = \{j\}$, the value $d$
+of $z_j$ lies in $u_j$ and $t_j$. By~(2) there is a tuple of $e$ with $d$ in column $j$. Its
+other components lie in their column types, hence in the $t_l$. If $W = \emptyset$, take a
+witness $d$ for the quantifier of a disjunct that holds, and argue in the same way.
+
+\emph{Lower type, optimality.} Let $(\alpha,A) \in \Cs_V$ be outside the type. We give a
+database with this abstract model in which the projection fails. If $|W| \ge 2$, this is
+Lemma~\ref{lem:copies}. Let $W = \{j\}$. If $\alpha(z_j)$ is not in $u_j \land t_j$, the
+projection fails in every database. Otherwise there are a column $l \ne j$ and an atom
+$\beta \in A \cap u_l$ outside $t_l$. Let the database consist of a \emph{spare} element for
+every atom in $A$ and of two further elements, $s$ with the atom $\alpha(z_j)$ and $s'$ with
+the atom $\beta$. Let $e$ consist of the tuples within its column types in which $s$ in column
+$j$ is accompanied by $s'$ in column $l$, and let every other extensional be the product of
+its column types. Every element of a column type of $e$ stands in a tuple: with spares in the
+other columns, or, for $s$ in column $j$, with $s'$ and spares. So this is a database, and the
+projection fails at $s$. Finally let $W = \emptyset$. If $e$ has an empty column type, it is
+empty in every database. Otherwise restrict $e$ in $\Ic_A$ to the tuples with a component
+outside its $t_l$. Let $d$ lie in $u_i$. If $d$ is outside $t_i$, it stands in such a tuple.
+If it lies in $t_i$, the disjunct for $i$ fails although its first conjunct holds, so some
+column $l \ne i$ has an inhabited atom of $u_l$ outside $t_l$, and $d$ stands in a tuple with
+an element of that atom. So this is a database, and no tuple of $e$ passes all selections.
+\end{proof}
+
+The upper type consists of column types and of the conditions that certain types are
+inhabited. That is one TTC of the paper. The lower type needs more from rung~1 on: the
+condition $\forall y.(u_l(y) \to t_l(y))$ in $\gamma_j$ says that $u_l \land \lnot t_l$ is empty. It is an
+emptiness atom of~\B, and in a TTC it is a bound in the sense of \B, Section~2.
+
+% =====================================================================
+\section{Rung 2: joins}\label{sec:r2}
+
+\subsection{The calculus}
+
+On this rung a program is any conjunctive query. The rules are those of~\C{} that apply to
+conjunctive queries: (T1), (T3), (T5), (T6) and the witness rule (W), without renamings, which
+come with equalities.
+
+\begin{definition}[the calculus for conjunctive queries]\label{def:calc}
+Let $\varphi$ be a program and $V \subseteq \fv(\varphi)$. The upper type $\Up_V(\varphi)$ and
+the lower type $\Lo_V(\varphi)$ are simple types over $V$. $\Ty$ stands for either of them,
+and where a rule writes $\Ty_{V'}(\psi)$, only the variables of $V'$ that are free in $\psi$
+count.
+\begin{enumerate}[label=(C\arabic*)]
+\item $\Ty_V(t(x))$ is $t(x)$ if $x$ is visible, and $\exists x.\,t(x)$ otherwise.
+\item $\Up_V(e(\bar z))$ and $\Lo_V(e(\bar z))$ are the types of an atom in
+  Section~\ref{sec:r1}.
+\item $\Ty_V(\exists y.\,\varphi) = \Ty_V(\varphi)$.
+\item Let $\varphi = \varphi_1 \land \dots \land \varphi_k$ with $k \ge 2$, where no
+  $\varphi_i$ is a conjunction, and let $Z$ be the set of hidden variables that are free in at
+  least two of the $\varphi_i$. Then
+  \[
+    \Up_V(\varphi) = \exists Z.\ \bigand_{i} \Up_{V \cup Z}(\varphi_i), \qquad
+    \Lo_V(\varphi) = \exists Z.\ \bigand_{i} \Lo_{V \cup Z}(\varphi_i)\ \ \lor\ \ \bigor_{i,j}\ \omega_{i,j} .
+  \]
+  There is a \emph{witness term} $\omega_{i,j}$ for every conjunct $\varphi_i = e(\bar z)$
+  that is an atom and every column $j$ such that no argument other than $z_j$ is visible. Let
+  $Y$ be the set of the other arguments and $\psi$ the conjunction of the other conjuncts. Then
+  \[
+    \omega_{i,j} \;=\; \mathsf{Q}\,\Bigl(\,u_j(z_j) \ \land\ \forall Y.\,\bigl(\,\bigand_{l \ne j} u_l(z_l)
+    \to \Lo_{V \cup \{z_1,\dots,z_n\}}(\psi)\,\bigr)\Bigr),
+  \]
+  where $\mathsf{Q}$ is $\exists z_j$ if $z_j$ is hidden and is absent otherwise. A term in
+  which the inner lower type is $\bot$ is left out.
+\end{enumerate}
+\end{definition}
+
+The first disjunct of the lower type in (C4) is the \emph{splitting} part. It treats a hidden
+variable that two conjuncts share as ours to choose: it makes the variable visible in both.
+For an atom this usually gives two visible arguments and the type $\bot$. A witness term
+instead enters an atom through one column, $j$. The literal $u_j(z_j)$ gives a tuple with
+$z_j$ in that column. The other arguments of the tuple are the database's choice within their
+column types, hence the universal quantifier, and the rest of the conjunction must hold for
+that tuple, so it is typed with all arguments of the atom visible. A term that is left out is
+false in every abstract model of a database, because there the column types of $e$ are
+inhabited together.
+
+\begin{example}\label{ex:chain}
+Let $e$ have the column types $(a,b)$ and $f$ the column types $(c,a)$, and let
+$\varphi = \exists y\,z.(e(x,y) \land f(y,z) \land b(z))$. All three conjuncts share a hidden
+variable, so the splitting part is $\bot$. The witness term for $e(x,y)$ and its first column
+is $a(x) \land \forall y.(b(y) \to \Lo_{\{y\}}(f(y,z) \land b(z)))$, and the inner type is, in
+the same way, the witness term $c(y) \land \forall z.(a(z) \to b(z))$. The terms that enter
+$f(y,z)$ first have the inner type $\bot$. So
+\begin{align*}
+  \Lo_{\{x\}}(\varphi) &= a(x) \land \forall y.\bigl(b(y) \to c(y) \land \forall z.(a(z) \to b(z))\bigr),\\
+  \Up_{\{x\}}(\varphi) &\equiv a(x) \land \exists y.(b(y) \land c(y)) \land \exists z.(a(z) \land b(z)).
+\end{align*}
+The lower type says that $x$ is an $a$, that every $b$ is a $c$, and that every $a$ is a $b$.
+The upper type says that $x$ is an $a$, that some $b$ is a $c$, and that some $a$ is a $b$.
+\end{example}
+
+\subsection{Soundness}
+
+\begin{theorem}[soundness]\label{thm:sound}
+Let $\varphi$ be a program, $V \subseteq \fv(\varphi)$, $\bar y$ the hidden variables, $\Ic$ a
+database and $\sigma$ an assignment. If $\Ic,\sigma \models \Lo_V(\varphi)$ then
+$\Ic,\sigma \models \exists\bar y.\,\varphi$, and if
+$\Ic,\sigma \models \exists\bar y.\,\varphi$ then $\Ic,\sigma \models \Up_V(\varphi)$. So
+$\Lo_V(\varphi)$ is a lower type and $\Up_V(\varphi)$ an upper type of $\varphi$ over $V$.
+\end{theorem}
+\begin{proof}
+By induction on $\varphi$, for all $V$. For a literal both types are the projection. For an
+atom, the upper type follows from~(2) read from left to right. The lower type gives an element
+of a column type, in the visible column or in the first one, and by~(2) read from right to
+left a tuple through it; with two visible arguments there is nothing to show. For a
+quantifier, $\varphi$ and $\exists y.\,\varphi$ have the same projection to $V$.
+
+Let $\varphi = \varphi_1 \land \dots \land \varphi_k$. \emph{Upper type.} Let $\sigma'$ agree
+with $\sigma$ on $V$ and satisfy every $\varphi_i$. Then $\sigma'$ satisfies the projection of
+$\varphi_i$ to its variables in $V \cup Z$, hence $\Up_{V \cup Z}(\varphi_i)$, and the values
+of $\sigma'$ on $Z$ are witnesses for $\exists Z$. \emph{Splitting.} Let $\sigma_1$ extend
+$\sigma$ to $Z$ and satisfy every $\Lo_{V \cup Z}(\varphi_i)$. By the induction hypothesis
+there are values for the other hidden variables of $\varphi_i$ that make it true. No such
+variable is free in another conjunct, so these values can be chosen for all conjuncts at once.
+\emph{Witness terms.} Let $\omega_{i,j}$ hold under $\sigma$, and let $d$ be the value of $z_j$,
+which is $\sigma(z_j)$ or a witness for $\mathsf{Q}$. Then $d$ lies in $u_j$, so by~(2) there
+is a tuple $\bar d$ of $e$ with $d_j = d$, and its components lie in their column types. The
+arguments of the atom are pairwise distinct and those in $Y$ are hidden, so $\sigma$ can be
+changed to $\sigma_1$ with $\sigma_1(\bar z) = \bar d$. The premise of the implication holds
+under $\sigma_1$, so $\Lo_{V \cup \{z_1,\dots,z_n\}}(\psi)$ does. By the induction hypothesis
+some values of the remaining hidden variables make $\psi$ true, and the atom is true under
+$\sigma_1$.
+\end{proof}
+
+The statement and the induction stay the same up to rung~3. The later rungs change what is
+bounded, the projection of an \emph{instance}, and what the induction carries, approximations
+of the relation variables and, with negation, both halves at once
+(Section~\ref{sec:outline}).
+
+\subsection{The upper type is best}
+
+Let $\ceil{\varphi}$ be $\varphi$ with every atom $e(\bar z)$ replaced by
+$\bigand_i u_i(z_i)$. This is the type of the paper.
+
+\begin{proposition}\label{prop:upper}
+$\Up_V(\varphi)$ is equivalent to $\exists\bar y.\,\ceil{\varphi}$ for the hidden variables
+$\bar y$, and it is a best upper type of $\varphi$ over $V$.
+\end{proposition}
+\begin{proof}
+(C1)--(C4) only move the quantifiers for the hidden variables inwards, past conjuncts in which
+the variable is not free. Let $(\alpha,A) \in \Cs_V$ satisfy the type. In $\Ic_A$ every atom is
+equivalent to the conjunction of its column types, so $\varphi$ and $\ceil{\varphi}$ are
+equivalent there, and the projection holds in $\Ic_A$ under $\alpha$. So
+$(\alpha,A) \in \may_V(\varphi)$. The converse is Theorem~\ref{thm:sound}.
+\end{proof}
+
+This is Theorem~2 of the paper for conjunctive queries, and the proof is the one
+of~\C, Proposition~1: the largest database does all the work.
+
+\subsection{Tree queries}
+
+\begin{definition}\label{def:tree}
+A \emph{tree query} $\tau(x)$ with the \emph{root} $x$ is a conjunction of type literals
+$t(x)$ and of \emph{steps}. A step is a formula
+\[
+  \exists\bar y.\,\bigl(\,e(\bar z) \ \land\ \bigand_{l \ne j} \tau_l(y_l)\,\bigr),
+\]
+in which $z_j$ is $x$, the other arguments $z_l = y_l$ are new variables, and every $\tau_l$
+is a tree query with the root $y_l$. It \emph{enters} $e$ through column $j$, and $y_l$ and
+$\tau_l$ \emph{hang} in column $l$. A tree query may be the empty conjunction, which is left
+out. The \emph{nodes} of $\tau$ are its variables. This is the \emph{nested} form of the
+query. Its \emph{flat} form has all quantifiers in front of one conjunction of literals and
+atoms. A tree query is \emph{forward} if no tree query in it that hangs in column $l$ of an
+atom of $e$ has, at its root, a step that enters $e$ through column $l$.
+
+For a node $w$ other than the root, $u_w$ is the type of the column in which $w$ hangs. For
+every node $w$, the type proposition $T_w$ is the conjunction of the propositions of the
+literals on $w$ and of the types of the columns through which the steps at $w$ enter their
+atoms. The \emph{closed forms} of $\tau$ are defined by recursion over the steps:
+\begin{align*}
+  \up(\tau)(x) &= \bigand_{t(x) \text{ in } \tau} t(x) \ \land \bigand_{\text{steps of } \tau}
+     \Bigl(\,u_j(x) \ \land\ \bigand_{l \ne j} \exists y.\,\bigl(u_l(y) \land \up(\tau_l)(y)\bigr)\Bigr),\\
+  \lo(\tau)(x) &= \bigand_{t(x) \text{ in } \tau} t(x) \ \land \bigand_{\text{steps of } \tau}
+     \Bigl(\,u_j(x) \ \land\ \bigand_{l \ne j} \forall y.\,\bigl(u_l(y) \to \lo(\tau_l)(y)\bigr)\Bigr).
+\end{align*}
+\end{definition}
+
+A tree query follows foreign keys away from its root. A step asks for a tuple through the
+root, and the query goes on from the other components of that tuple. In a forward tree query a variable is
+never reached through one column of an extensional and left through the same column of the
+same extensional. The query $\exists y\,x'.(e(x,y) \land e(x',y) \land c(x'))$ is not forward:
+it goes from $x$ to a successor $y$ and from there back to a predecessor $x'$.
+
+\begin{lemma}[one node at a time]\label{lem:flat}
+For a tree query $\tau$ with the root $x$,
+\begin{align*}
+  \up(\tau)(x) \ &\equiv\ T_x(x) \land \bigand_{w \ne x} \exists z.\,\bigl(u_w(z) \land T_w(z)\bigr),\\
+  \lo(\tau)(x) \ &\eqC\ T_x(x) \land \bigand_{w \ne x} \forall z.\,\bigl(u_w(z) \to T_w(z)\bigr),
+\end{align*}
+where $w$ ranges over the nodes other than the root.
+\end{lemma}
+\begin{proof}
+By induction on $\tau$. In $\exists y.(u_l(y) \land \up(\tau_l)(y))$ the conjuncts for the
+nodes below $y$ are closed and can be moved out. In $\forall y.(u_l(y) \to \lo(\tau_l)(y))$
+they can be moved out if $u_l$ is inhabited. In an abstract model of a database that satisfies
+$u_j(x)$ it is, by $\Sigma_\Sc$, and where $u_j(x)$ fails both sides are false.
+\end{proof}
+
+So for an abstract model $(\alpha,A)$ of a database, with $\beta = \alpha(x)$,
+\begin{align*}
+  (\alpha,A) \models \up(\tau) \quad&\text{iff}\quad \beta \in T_x \text{ and } A \cap u_w \cap T_w \neq \emptyset \text{ for all nodes } w \ne x,\\
+  (\alpha,A) \models \lo(\tau) \quad&\text{iff}\quad \beta \in T_x \text{ and } A \cap u_w \subseteq T_w \text{ for all nodes } w \ne x.
+\end{align*}
+The two closed forms differ in one quantifier. The upper type asks that some inhabited atom of
+the column type of a node has what the query asks of the node. The lower type asks that every
+such atom has it. Both are single TTCs, the second with a bound.
+
+\begin{proposition}[closed forms]\label{prop:closed}
+Let $\varphi$ be the conjunction of tree queries $\tau_v(v)$, one for every $v \in V$, without
+common variables, in nested or in flat form. Then
+\[
+  \Up_V(\varphi) \ \equiv\ \bigand_{v \in V} \up(\tau_v)(v), \qquad
+  \Lo_V(\varphi) \ \eqC\ \bigand_{v \in V} \lo(\tau_v)(v).
+\]
+\end{proposition}
+\begin{proof}
+The upper type is $\exists\bar y.\,\ceil{\varphi}$ by Proposition~\ref{prop:upper}, and every
+hidden variable occurs in $\ceil{\varphi}$ in type literals only, so the quantifiers can be
+distributed over the nodes as in Lemma~\ref{lem:flat}.
+
+For the lower type we use induction on the number of atoms. If $\varphi$ is a single literal
+or a single atom, the claim follows from (C1)--(C3). Otherwise three facts are used. (i) Let
+$E = e(\bar z)$ be an atom conjunct of a conjunction, with a root $v$ in column $j$ and its
+other arguments hidden, and suppose the other conjuncts are a form of the forest in which
+$\tau_v$ has lost the step of $E$ and the $\tau_l(y_l)$ of that step have been added. By the induction
+hypothesis the inner type of the witness term for $E$ and $j$ is equivalent on $\Cs$ to the
+conjunction of the $\lo$ of these tree queries. The conjuncts for the nodes outside $Y$ can be
+moved out of $\forall Y$ where the premise can be satisfied, and it can where $u_j(v)$ holds,
+by $\Sigma_\Sc$. So the term is equivalent on $\Cs$ to $\bigand_v \lo(\tau_v)(v)$. (ii) Let
+all arguments of an atom conjunct $E$ be hidden, and let $p$ be the argument through which $E$
+is reached from the root $v$ of its tree. In the witness terms for $E$ the other conjuncts are
+typed with $p$ and $v$ visible, and these are linked by the atoms between them. By
+Lemma~\ref{lem:copies} and Theorem~\ref{thm:sound} the inner type is false in every abstract
+model of a database, and then so is the term, again because the premise can be satisfied.
+(iii) An atom with two visible arguments has the lower type $\bot$.
+
+\emph{Nested form.} The conjuncts of $\varphi$ are literals on roots and steps. No hidden
+variable is free in them, so $Z$ is empty, and no conjunct is an atom. So $\Lo_V(\varphi)$ is
+the conjunction of the lower types of the conjuncts. For a step, (C3) leads to its body. If
+all its $\tau_l$ are empty, the body is the atom, with the type $u_j(v)$. Otherwise the body
+is a conjunction of the atom with the literals and steps of the $\tau_l$. Every $y_l$ with a
+non-empty $\tau_l$ is in $Z$, so the splitting part is $\bot$ by~(iii). The atom is the only
+atom among the conjuncts, and $j$ is the only column with a witness term. By~(i), applied to
+the step as a tree query of its own, the term is equivalent on $\Cs$ to the $\lo$ of the
+step. The conjunction of the literals and of the $\lo$ of the steps is
+$\bigand_v \lo(\tau_v)(v)$.
+
+\emph{Flat form.} The conjuncts are all literals and atoms. If $Z$ is empty, every hidden
+variable occurs in one conjunct, so every atom contains a root and all subtrees are empty, and
+the splitting part is $\bigand_v \lo(\tau_v)(v)$. If $Z$ is not empty, let $z \in Z$ be a node
+of least depth. The atom in which it hangs contains a root or a variable of $Z$ besides $z$,
+and by the choice of $z$ it is a root. So the splitting part is $\bot$ by~(iii). The witness
+terms are those of~(i), one for every step at a root, and those of~(ii). If $Z$ is not empty,
+there is an atom, so some root has a step. In both cases the disjunction is equivalent on
+$\Cs$ to $\bigand_v \lo(\tau_v)(v)$.
+\end{proof}
+
+So on a forest both types can be written down directly, and they have linear size. The
+witness rule reaches the same lower type through a number of rule applications that is
+exponential in the number of atoms (\C, Section~3).
+
+The calculus depends on where the quantifiers stand. The nested and the flat form get the same
+types. A form between them need not: for
+$\exists y.\bigl(\exists v.(e(x,y) \land f(y,v)) \land t(y)\bigr)$ the lower type is $\bot$,
+because the atom $e(x,y)$ is not a conjunct of the conjunction that shares $y$, so there is no
+witness term for it. Moving a quantifier outwards is always possible, and it repairs this.
+\C, Section~3, notes the same dependence for equalities.
+
+\subsection{The lower type of a forward tree query is best}
+
+\begin{theorem}\label{thm:best}
+Let $\tau(x)$ be a forward tree query. Then $\lo(\tau)(x)$ is a best lower type of $\tau(x)$
+over $\{x\}$, and $\up(\tau)(x)$ is a best upper type.
+\end{theorem}
+\begin{proof}
+The upper type is best by Propositions~\ref{prop:upper} and~\ref{prop:closed}, and $\lo(\tau)$
+is a lower type by Theorem~\ref{thm:sound} and Proposition~\ref{prop:closed}. Let
+$(\alpha,A) \in \Cs_{\{x\}}$ be outside $\lo(\tau)$, with $\beta = \alpha(x)$. We give a
+database with this abstract model in which $\tau$ fails. If $\beta \notin T_x$, then $\tau$
+fails at every element with the atom $\beta$ in every database: a literal fails, or the
+element is outside the column through which a step enters. Otherwise, by
+Lemma~\ref{lem:flat}, some node $w$ has an atom in $A \cap u_w$ outside $T_w$. Choose such a
+node of least depth $K$, and let $x = w_0, w_1, \dots, w_K = w$ be the nodes from the root to
+it. For $k < K$ let step $k$ be the step at $w_k$ that leads to $w_{k+1}$: it enters an
+extensional $e_k$ through a column $j_k$, and $w_{k+1}$ hangs in column $l_k$. Let
+$\beta_0 = \beta$, let $\beta_K$ be an atom in $A \cap u_w$ outside $T_w$, and for $0 < k < K$
+let $\beta_k$ be any atom in $A \cap u_{w_k}$. There is one: $\beta_{k-1}$ lies in
+$T_{w_{k-1}}$, by the choice of $w$ or because $\beta \in T_x$, so the column of $e_{k-1}$
+that step $k-1$ enters is inhabited, and so are all column types of $e_{k-1}$.
+
+\emph{The path database} $\Ic^*$ has a spare element for every atom in $A$ and further
+elements $s_0,\dots,s_K$, where $s_k$ has the atom $\beta_k$. An extensional $e$ consists of
+the tuples $\bar d$ within its column types such that, for every $k < K$ with $e_k = e$,
+\[
+  d_{j_k} = s_k \quad\text{implies}\quad d_{l_k} = s_{k+1} .
+\]
+Its inhabited atoms are those in $A$, and $s_0$ has the atom $\beta$.
+
+\emph{$\Ic^*$ is a database.} Tuples lie within the column types. Let $d$ lie in $u^e_i$.
+Then all column types of $e$ are inhabited by spares. Put $d$ in column $i$ and spares in the
+other columns. A spare is no $s_k$, so the only condition whose premise can hold is that of a
+step $k$ with $d = s_k$, $e_k = e$ and $j_k = i$, and there is at most one such $k$. If there
+is one, put $s_{k+1}$ in column $l_k$ instead of the spare. That satisfies the condition of
+step $k$. The only premise that this change could make true is that of step $k+1$, which
+would need $e_{k+1} = e_k$ and $j_{k+1} = l_k$: a step at $w_{k+1}$, which hangs in column
+$l_k$ of an atom of $e_k$, that enters $e_k$ through column $l_k$. The query is forward, so
+there is no such step. Hence $d$ stands in column $i$ of a tuple, and~(2) holds.
+
+\emph{$\tau$ fails at $s_0$.} Let $\tau^k$ be the tree query that hangs at $w_k$. We show by
+induction from $K$ down to $0$ that $\tau^k$ fails at $s_k$. The atom $\beta_K$ is outside
+$T_{w_K}$, so a literal on $w_K$ fails at $s_K$, or $s_K$ is outside the column through which
+a step at $w_K$ enters and stands in no tuple there. For $k < K$, every tuple of $e_k$ with
+$s_k$ in column $j_k$ has $s_{k+1}$ in column $l_k$, where $\tau^{k+1}$ would have to hold. So
+step $k$ fails at $s_k$.
+\end{proof}
+
+\begin{corollary}\label{cor:forest}
+If $\varphi$ is the conjunction, in nested or flat form, of forward tree queries $\tau_v(v)$,
+one for every $v \in V$ and without common variables, then $\Up_V(\varphi)$ and
+$\Lo_V(\varphi)$ are best types of $\varphi$ over $V$.
+\end{corollary}
+\begin{proof}
+The upper type is best by Proposition~\ref{prop:upper}. A conjunction of formulas without
+common hidden variables must hold exactly where every conjunct must. So the claim for the
+lower type follows from Theorem~\ref{thm:best} and Proposition~\ref{prop:closed}.
+\end{proof}
+
+Proposition~4 of~\C{} is the case of one step with a literal or a column atom at its end. The
+path database is the database of its proof, made as long as the query is deep. Forwardness is
+used in one place only, for~(2) in $\Ic^*$.
+
+\subsection{Where the lower type loses}
+
+Outside the forward tree queries the lower type of the calculus is sound and need not be
+best. On this rung there is one reason for that, and it shows in two places.
+
+\begin{example}[a backward step]\label{ex:back}
+Let $e$ have the column types $(a,b)$ and let
+$\varphi = \exists y\,x'.(e(x,y) \land e(x',y) \land c(x'))$. By
+Proposition~\ref{prop:closed} and Lemma~\ref{lem:flat},
+\[
+  \Lo_{\{x\}}(\varphi) \ \eqC\ a(x) \land \forall z.(a(z) \to c(z)) .
+\]
+The best lower type is $a(x) \land c(x)$. It is a lower type, because the witness $y$ of $x$
+has $x$ itself as a predecessor, so $x'$ can be $x$. It is best: if $x$ is an $a$ outside
+$c$, let $x$ have one successor only, and let that successor have no other predecessor. With a
+spare element for every atom this is a database, and $\varphi$ fails at $x$. With three type
+symbols and the first schema of Section~\ref{sec:checks}, 188 of the 940 abstract models of
+databases satisfy $a(x) \land c(x)$ and not the type of the calculus. The path database is no
+database here: $s_0$ in the first column would need $s_1$ in the second, and $s_1$ in the
+second would need $s_2$ in the first.
+\end{example}
+
+The two atoms of the example can be satisfied by one tuple. The calculus cannot see that. It
+gives every atom a tuple of its own, which the database chooses: after it has followed the
+witness to $y$, it asks every possible predecessor of $y$, that is every $a$, to be in $c$. The remedy is to type the
+\emph{folded} query as well. If a map on the variables that fixes the visible ones turns
+$\varphi$ into $\varphi'$, then $\varphi'$ implies the projection of $\varphi$, so every lower
+type of $\varphi'$ is one of $\varphi$. Here $x' \mapsto x$ gives
+$\exists y.(e(x,y) \land c(x))$, with the lower type $a(x) \land c(x)$. I have not examined
+whether the disjunction over all foldings that keep the arguments of every atom distinct is a
+best lower type of every tree query.
+
+Without a visible variable there is no root to start from, and the calculus tries them all.
+For a tree query $\tau$ and a node $v$, let $\tau^v$ be the tree query with the same atoms and
+literals and the root $v$.
+
+\begin{proposition}\label{prop:boolean}
+Let $\tau(x)$ be a tree query in flat form. Then
+$\Lo_\emptyset(\exists x.\,\tau(x)) \ \eqC\ \bigor_v \exists v.\,\lo(\tau^v)(v)$, where $v$
+ranges over the nodes of $\tau$.
+\end{proposition}
+\begin{proof}
+If $\tau$ is a conjunction of literals or a single atom, this follows from (C1)--(C4) and
+$\Sigma_\Sc$. Otherwise every node is an argument of an atom, and every atom $E$ has a witness
+term for every column $j$. Without $E$ the other conjuncts are the flat form of a forest whose roots
+are the arguments of $E$. By Proposition~\ref{prop:closed}, and as in fact~(i) of its proof,
+the term is equivalent on $\Cs$ to $\exists z_j.\,\lo(\tau^{z_j})(z_j)$. The splitting part is
+not $\bot$ only if one node lies in all atoms and carries all literals, and then it is the
+disjunct for that node.
+\end{proof}
+
+For a single atom this is the last case of Proposition~\ref{prop:atom}, and it is best. In
+general it is not:
+
+\begin{example}[two siblings]\label{ex:sib}
+With the same $e$, let
+$\varphi = \exists x\,y\,v.(e(x,y) \land e(x,v) \land c(y) \land a(v))$: some element has a
+successor in $c$ and a successor in $a$. Each of the three disjuncts of
+Proposition~\ref{prop:boolean} asks that every $b$ is in $c$ or that every $b$ is in $a$. But
+$\varphi$ must hold as soon as $b \land c \land a$ is inhabited, since an element of it has a
+predecessor, and it can serve as both successors. Folding $v \mapsto y$ gives this lower type.
+For 80 of the 219 sets of inhabited atoms that the first schema of Section~\ref{sec:checks}
+admits, it holds and the type of the calculus fails.
+\end{example}
+
+From the root $y$ this query is not forward: it enters $e$ through its second column and
+reaches $x$ in the first, and from $x$ it enters $e$ through the first column. A tree query
+is forward from every root iff no two of its atoms belong to the same extensional and share a
+variable in the same column. For such queries I do not know whether the type of
+Proposition~\ref{prop:boolean} is best. The path database refutes one root at a time, and here
+all roots must be refuted in one database. In the search of Section~\ref{sec:checks} a refuting
+database turned up for every set of atoms outside the type.
+
+Two further cases complete the picture for this rung.
+\begin{itemize}
+\item \emph{Two visible variables in one component.} By Lemma~\ref{lem:copies} such a query
+  must hold nowhere, so the best lower type is $\bot$, and the type of the calculus is false
+  on $\Cs$ by Theorem~\ref{thm:sound}. Nothing is lost, but only because a simple type cannot
+  say that two variables are equal. On rung~4 it can, and the loss appears.
+\item \emph{Cycles.} For $\exists y.(e(x,y) \land f(y,x))$, with $f$ as in
+  Example~\ref{ex:chain}, the calculus returns $\bot$, and
+  that is best: in two copies of $\Ic_A$, let $e$ relate elements of the same copy and $f$
+  elements of different copies. I have not analysed queries with cycles beyond such examples.
+  Their best lower types are computable, by \C, Proposition~6, through a decision procedure
+  for guarded formulas and not through rules on the syntax.
+\end{itemize}
+
+% =====================================================================
+\section{Rungs 3 to 7 in outline}\label{sec:outline}
+
+Each paragraph names what the rung adds to the programs, to the types and to the calculus, how
+the soundness statement changes, and what becomes of the two best types. The statements are
+those of the paper and the addenda. The rule numbers (T1)--(T8) are those of \C,
+Definition~3. The soundness statement has the same shape on every rung, the lower type implies
+what is bounded and the upper type is implied by it, and it changes as follows.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{12mm} >{\raggedright\arraybackslash}p{62mm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+Rung & What the two types bound & What the induction carries\\
+\midrule
+0 & the program itself, by one type & nothing\\
+1 to 3 & the projection of the program to $V$ & the set $V$\\
+4 & the projection of the instance $\varphi\eta$ to $V$ & $V$ and the renaming $\eta$\\
+5 & the same, for relations that approximate the relation variables & the approximations, through the stages of the fixpoints\\
+6 & the same & both halves of the statement at once\\
+7 & the same, under a hypothesis & nothing more\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Rung 3: disjunction.}
+Programs gain $\lor$ and are then the positive existential formulas. The language of types
+does not change. The rule is $\Ty_V(\varphi \lor \psi) = \Ty_V(\varphi) \lor \Ty_V(\psi)$ for
+both types, (T4), and Theorem~\ref{thm:sound} holds as it stands, because a projection
+distributes over a disjunction. What changes is the representation: a type is now a set of
+alternatives, a \emph{typing} in the sense of the paper, and comparing two typings is the
+containment problem of Sections~3 to~5 of the paper, with the repaired check of~\A{} and, for
+the bounds that lower types need, of~\B. The upper type stays best, since
+$\may_V(\varphi \lor \psi) = \may_V(\varphi) \cup \may_V(\psi)$ and Lemma~\ref{lem:largest}
+holds for all positive existential programs. The lower type is lost for a new reason: the
+database chooses the disjunct. $\must_V(\varphi \lor \psi)$ can be larger than
+$\must_V(\varphi) \cup \must_V(\psi)$, and it is not determined by the two sets
+(\C, Proposition~5). For
+$\exists y.(e(x,y) \land c(y)) \lor \exists v.(e(x,v) \land \lnot c(v))$ the best lower type
+is $a(x)$, and the calculus returns two conditional types (\C, Example~7). The best lower type
+is still computable (\C, Proposition~6).
+
+\paragraph{Rung 4: equality.}
+Programs gain $x \doteq y$, and an atom with a repeated argument is an abbreviation. Abstract
+models get back their middle component, an equivalence $\varepsilon$ on the visible variables,
+and types get equalities between visible variables: these are the type programs and the TTCs
+of the paper, with a partition of the columns. The models of a type are closed under adding
+equalities, so a type cannot say that two variables differ. In the calculus an equality with a
+hidden side is not typed but \emph{solved}. The index becomes a pair of $V$ and a renaming
+$\eta$, which carries the identification down to the literals and atoms, and the atom rule
+counts a column as fixed if its variable is visible or stands in two columns: (T2), (T3) and
+the solving step of (T6). The soundness statement is now about the projection of the
+\emph{instance} $\varphi\eta$ (\C, Theorem~1). The upper type stays best (Theorem~2 of the
+paper; \C, Proposition~1). A best lower type exists (\C, Proposition~2), and the calculus
+misses it for the reason of Example~\ref{ex:back}. For
+$\exists z.(e(x,z) \land e(y,z))$ the best lower type is $a(x) \land x \doteq y$, the two
+atoms sharing a tuple, and the calculus returns $\bot$ (\C, Example~8).
+
+\paragraph{Rung 5: definitions and recursion.}
+Programs gain relation variables with definitions $[r(\bar x) \equiv \varphi]\,\psi$, read as
+least fixpoints: this is Datalog. Types gain relation variables and definitions as well, as in
+the type programs of the paper. Since a lower type is indexed, a relation variable of arity
+$n$ is represented by one \emph{upper relation} $r^+$ and $2^n$ \emph{lower relations} $r^W$,
+one for each set $W$ of columns to which $r$ is projected, and the body is typed once for each
+that is used: \C, Definition~2 and (T8). The soundness statement gains an invariant for the
+relation variables, that $r^+$ contains $r$ and that every $r^W$ is contained in the
+projection of $r$ to $W$, and the induction becomes one over the stages of the fixpoints
+(\C, Theorem~1). Containment between types now needs fixpoints of typings (\A, Sections~4
+and~6). The upper type stays best. A best lower type still exists, but it is not computable:
+it is undecidable whether $a(x)$ is a lower type of a negation-free program, by a reduction
+from two-counter machines that uses only the unending supply of witnesses (\C, Theorem~2).
+From this rung on no calculus finds all best lower types. The calculus of~\C{} also loses where
+a recursion passes through a witness (\C, Example~9), and it is exact for the columns of a
+transitive closure (\C, Example~5).
+
+\paragraph{Rung 6: negation.}
+Programs gain $\lnot$, stratified: no relation variable is free under a negation. Types gain
+the negation of subformulas without equality (\B, Sections~1 and~4). The rule exchanges the
+two types,
+\[
+  \Up_V(\lnot\chi) = \exists\bar y.\,\lnot\bigl(\Lo_A(\chi)^\bot\bigr), \qquad
+  \Lo_V(\lnot\chi) = \exists\bar y.\,\lnot\bigl(\Up_A(\chi)^\top\bigr),
+\]
+where $A$ is the set of all free variables of $\chi$, and $\vartheta^\bot$ and
+$\vartheta^\top$ are $\vartheta$ with every equality replaced by $\bot$ and by $\top$: (T7).
+This is what lower types are for. The paper can give a negation only the
+type $\top$, or the negated formula if that is a type program, and the second rule is unsound
+as printed (\Rv, Section~4; \C, Example~2). In the soundness proof the two halves now depend
+on each other and are proved together. As for best types, the negation of a best lower type is
+a best upper type of the negation, where it is a type (\C, Lemma~1), so every loss of the lower type below a
+negation becomes a loss of the upper type above it, and best upper types are no longer
+computable either (\C, Theorem~2). Both types stay exact on column-wise programs, which are
+the programs of rung~0 with all later features added, under a condition on the equalities
+below a negation (\C, Proposition~3).
+
+\paragraph{Rung 7: the hierarchy as a hypothesis.}
+Up to here the hierarchy fixes the atoms and nothing else. By \B, Section~8, it is itself an
+emptiness atom, so it can stand on the left of a containment as a hypothesis, and so can every
+other closed type program. For lower types this is where the universal quantifiers of rung~1
+are paid for. A condition such as $\forall y.(b(y) \to c(y))$ in Example~\ref{ex:chain} says
+that a column is a foreign key. A hierarchy or a hypothesis that contains these conditions
+discharges them. The lower type then becomes $a(x)$ and coincides with the upper type, so the join is exactly
+typed and can be removed: if the upper type of $\varphi$ entails the lower type of $\psi$ on
+the variables that they share, $\psi$ is redundant in $\varphi \land \psi$, and
+$\varphi \land \lnot\psi$ is empty (\C, Corollary~1 and Example~6). The type language ends
+here: a universal quantifier over a variable that occurs in an equality or in a relation atom
+is outside it (\B, Summary, under Limits; \C, Section~3).
+
+% =====================================================================
+\section{Checks}\label{sec:checks}
+
+The script \texttt{layers\_rungs\_0\_to\_2.py} in the reference implementation prints what is
+quoted here. It uses the calculus of~\C{} as implemented in \texttt{two\_sided.py}, unchanged,
+with three type symbols and no hierarchy, so with eight atoms, and with two schemas. In the
+first, $e$, $f$ and $g$ have the column types $(a,b)$, $(c,a)$ and $(b,c,a)$; it admits 219
+sets of inhabited atoms and 940 abstract models over one variable. In the second they have the
+column types $(a,b)$, $(b,a)$ and $(c,c,c)$, with 231 sets and 968 abstract models. The
+numbers below are those of the first schema. The second gave the same results with similar
+numbers. Every statement in the list except the last is an assertion of the script.
+\begin{itemize}
+\item \emph{Propositions~\ref{prop:r0} and~\ref{prop:atom}.} For 150 random programs of
+  rung~0, the program, the two closed forms and the two types of the calculus agreed at all
+  1,800 pairs of a database and an atom. For 18 atoms with random selections and every set of
+  visible columns, the types of the calculus were equivalent to those of
+  Proposition~\ref{prop:atom} in all 306,318 abstract models of databases. In the 26,658
+  models of the upper type the projection held in the product database, and each of the
+  300,188 models outside the lower type was refuted by the database that the proof names.
+\item \emph{Propositions~\ref{prop:closed} and~\ref{prop:boolean}.} For 600 random forests
+  with up to three roots and five atoms, in nested form and in flat form with the conjuncts in
+  random order, the types of the calculus agreed with the closed forms in all 96,339 abstract
+  models that were tried. For 600 random tree queries without a visible variable, the lower
+  type agreed with the disjunction over the roots for all 4,800 sets of atoms that were tried.
+\item \emph{Theorem~\ref{thm:sound} and Lemma~\ref{lem:copies}.} At all 14,195 elements of
+  random databases that were tried for 400 random tree queries, $\lo(\tau)$ implied the query
+  and the query implied $\up(\tau)$. For 213 queries with a second visible variable in the
+  tree, the lower type was false in all 18,836 abstract models that were tried, and the query
+  failed at all 1,541 pairs of elements in different copies of a database.
+\item \emph{Lemma~\ref{lem:flat}, Proposition~\ref{prop:upper} and Theorem~\ref{thm:best}.}
+  For 1,000 random forward tree queries and 35,924 abstract models, both closed forms agreed
+  with their forms in Lemma~\ref{lem:flat}, and $\up(\tau)$ held, in 8,679 models, exactly
+  where the query held in the product database. In each of the 31,677 models outside
+  $\lo(\tau)$ the path database was a database with that abstract model, and the query failed
+  at $s_0$. These paths had up to three steps. For chains of 2, 4, 6 and 8 atoms the same held
+  in all 940 abstract models, with paths of up to eight steps. For 490 random tree queries
+  that are not forward, the path database was no database in 1,931 of the 16,560 models
+  outside $\lo(\tau)$, and it refuted the query in the others.
+\item \emph{Examples.} The types in Examples~\ref{ex:chain} to~\ref{ex:sib} and of the three
+  forms of the query after Proposition~\ref{prop:closed} are outputs of the implementation.
+  In Example~\ref{ex:back}, in all 940 abstract models, the type of the calculus agreed with
+  $\lo(\tau)$ and implied $a(x) \land c(x)$, and each of the 692 models outside
+  $a(x) \land c(x)$ was refuted by the database that the example describes. In
+  Example~\ref{ex:sib} the query held in all 3,200 random databases that were tried for the 80
+  sets of atoms. For the cycle, the query failed at all 1,880 elements of the databases with
+  two copies.
+\item \emph{The open question.} For 393 random tree queries with two or three atoms that are
+  forward from every root, and for 1,521 sets of atoms outside the type of
+  Proposition~\ref{prop:boolean}, a search through random databases with these inhabited
+  atoms found one in which the query fails: among the first 400 databases for all sets but
+  one, and among 20,000 more for that one. For the second schema it found one among the first
+  400 for all 1,753 sets that were tried, for 408 queries.
+\end{itemize}
+The databases in these checks are small, and the random ones are samples. The checks support
+the proofs and do not replace them, and for the open question they are evidence only.
+
+\section*{References}
+\begin{itemize}[leftmargin=2.4em,itemsep=0.3em]
+\item[{[A]}] The repaired containment check for Datalog type programs: algorithm, proofs and
+  complexity. Addendum to the review~[R], 20 December 2026.
+\item[{[B]}] Emptiness constraints in the containment check: universal type formulas for Datalog
+  type programs. Second addendum to the review~[R], 20 and 21 December 2026.
+\item[{[C]}] Lower types: under-approximation by type programs, and the typing of negation.
+  Third addendum to the review~[R], 23 to 25 December 2026.
+\item[{[R]}] Review of ``Type Inference for Datalog with Complex Type Hierarchies'': proof check
+  and errata, 17 December 2026.
+\item[{[1]}] M.~Sch\"afer and O.~de Moor. Type inference for Datalog with complex type
+  hierarchies. In \emph{POPL 2010}, pages 145--156. ACM, 2010.
+\end{itemize}
+
+\end{document}
