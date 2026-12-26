@@ -1195,7 +1195,9 @@ Let the rule have depth $K_0$, and put $K = K_0 + p + n$ and $N = p + 1$. A \emp
 the sequence of the first $K+1$ entries of the history of an element of $\Jc$. There are
 finitely many states. The state of an element determines from which columns it makes tuples,
 and by locality it determines the states of the elements made in them: the history of such an
-element is its own entry followed by the history of its maker. The database $\Dc$ has the
+element is its own entry followed by the history of its maker, its entry consists of its
+atom, its column and the column of the maker, and its atom is given by the rule from at most
+$K_0 + 1 \le K + 1$ entries of the history of the maker. The database $\Dc$ has the
 pairs $(s,i)$ of a state and a \emph{level} $i$ modulo $N$ as its elements, with the atom of
 the first entry of $s$. For every state $s$, every level $i$ and every tuple that an element
 with the state $s$ makes, $\Dc$ has the tuple with $(s,i)$ in the column of the maker and
@@ -1252,17 +1254,37 @@ one. That contradicts $N = p + 1$. So the component is a tree, with $p' + q' - 1
 exactly one of its variables has no atom above it. A visible variable has none, because its
 value is a root. So the component has at most one visible variable.
 
-\emph{Lifting.} We define an assignment $\theta'$ for $\fold{\varphi}$ in $\Jc$. In every
-component start with the visible variable $x$ and $\theta'(x) = c_x$, or with any variable
-$r$ and an element of $\Jc$ whose state is that of $\theta(r)$. Then go through the atoms of
-the component so that each has exactly one argument $r$ that is already treated; the
-component is a tree. Let the atom come from $E$ in $\varphi$, with $r$ in column $c$, and let
-$t'$ be the tuple of $\Jc$ with $\theta'(r)$ in column $c$, which exists by~(2). Let
-$\theta'$ send the other arguments to the components of $t'$. By~(ii) and the first step,
-$\theta'(r) \sim_j \theta(x)$ holds for every treated $r$ and every $x$ in its class with
-$j \ge K - p - n = K_0$, and with $j > K_0$ before the last atom is treated, as (ii) needs.
-In particular $\theta'(r)$ has the atom of the $\theta(x)$, so $\theta'$ satisfies the
-literals of $\fold{\varphi}$. It satisfies its atoms and sends $x$ to $c_x$. By
+\emph{Lifting.} We define an assignment $\theta'$ for $\fold{\varphi}$ in $\Jc$, one
+component at a time. Order the variables of the component as $r_0, r_1, \dots$ and its atoms
+as $F_1, F_2, \dots$ so that $r_0$ is the visible variable, if there is one, and every $F_i$
+has exactly one argument that is $r_0$ or an argument of one of $F_1,\dots,F_{i-1}$; this is
+possible because the component is a tree. That argument is \emph{treated} before $F_i$, the
+others by it. We keep the following invariant:
+after $F_1,\dots,F_i$ are treated,
+\[
+  \theta'(r) \sim_{K-p-i} \theta(x) \quad\text{for every treated variable $r$ and every $x$ in
+  the class of $r$,}
+\]
+and $\theta'$ satisfies $F_1,\dots,F_i$. \emph{Start.} If $r_0$ is a visible variable $x$,
+put $\theta'(x) = c_x$. Its state is that of $d_x = \theta(x)$. Otherwise let $\theta'(r_0)$
+be an element of $\Jc$ with the state of $\theta(r_0)$; there is one, since the states of
+$\Dc$ are those of elements of $\Jc$. In both cases $\theta'(r_0) \sim_K \theta(r_0)$, and
+$\theta(r_0) \sim_{K-p} \theta(x)$ for $x$ in the class of $r_0$ by the first step, so the
+invariant holds for $i = 0$. \emph{Step.} Let $F_{i+1}$ come from the atom
+$E = e(\bar z)$ of $\varphi$, and let $z_c$ be the argument of $E$ whose class is the treated
+argument $r$ of $F_{i+1}$. By the invariant, $\theta'(r) \sim_{K-p-i} \theta(z_c)$. So
+$\theta'(r)$ has the atom of $\theta(z_c)$, which lies in $u^e_c$, and by~(2) and thinness
+$\Jc$ has exactly one tuple $t'$ of $e$ with $\theta'(r)$ in column $c$. Let $\theta'$ send
+the argument of $F_{i+1}$ in column $l$ to $t'_l$, for every $l \neq c$. Then $\theta'$
+satisfies $F_{i+1}$. Since $i < n$, we have $K - p - i > K_0$, so~(ii) applies to
+$\theta'(r)$, $\theta(z_c)$, $t'$ and $\theta(\bar z)$ and gives
+$t'_l \sim_{K-p-i-1} \theta(z_l)$. For $x$ in the class of $z_l$,
+$\theta(z_l) \sim_{K-p} \theta(x)$ by the first step. So the invariant holds for $i+1$.
+
+At the end $\theta'$ satisfies every atom of $\fold{\varphi}$ and sends every visible $x$ to
+$c_x$. A literal of $\fold{\varphi}$ on $r$ is a literal of $\varphi$ on some $x$ in the
+class of $r$. It holds at $\theta(x)$, and $\theta'(r)$ has the same atom, because related
+elements agree in their first entry. So $\theta'$ satisfies $\fold{\varphi}$, and by
 Lemma~\ref{lem:fold}(a) the projection of $\varphi$ holds in $\Jc$ under $x \mapsto c_x$,
 against the assumption.
 \end{proof}
@@ -1271,9 +1293,17 @@ The grown databases behind Theorems~\ref{thm:boolean} and~\ref{thm:cq} can be ma
 rules. So \emph{both theorems hold for finite databases as well, with a finite database in
 the last sentence of Theorem~\ref{thm:cq}.} In case~(a) of Theorem~\ref{thm:cq} the query
 fails in every grown database with the visible variables at different roots, so any local
-rule will do, for instance the first atom of every column type. The rules in the proof of
-Theorem~\ref{thm:boolean} look at the columns and at $\mathrm{up}(t)$ up to $k$ labels, so
-they are local with depth $k$. There remains a component $\tau_v$ of $\fold{\varphi}$ whose
+rule will do, for instance the first atom of every column type. In the proof of Theorem~\ref{thm:boolean}, let the atoms that the rule leaves open be the
+first atom of the column type in a fixed order. The rules of Cases~1 and~2 then depend only
+on the extensional, the column of the new element and the column of the maker, so they are
+local with depth~$0$. In Case~3 the rule also asks whether $\mathrm{up}(t)$ begins with $k$
+given labels. For a tuple $t$ of $e$ that $d$ makes from column $i$, the first label of
+$\mathrm{up}(t)$ is $(e,i)$. If $d$ was made in column $l'$ of a tuple of $e'$ from column
+$i'$, the next two labels are $(e',l')$ and $(e',i')$, and the labels after them are read in
+the same way from the next entries of the history of $d$; if $d$ is a root, $\mathrm{up}(t)$
+ends. So the first $k$ labels are determined by the columns and by the first $k$ entries of
+the history of $d$, and the rule is local with depth $k$. The named roots $c_x$ are further
+roots, to which the proof of the theorem applies unchanged. There remains a component $\tau_v$ of $\fold{\varphi}$ whose
 closed form fails. Take the nodes $w_0,\dots,w_K$, the steps and the atoms
 $\beta_0,\dots,\beta_K$ from the proof of Theorem~\ref{thm:best}, and let $s_0$ be the root
 $c_v$. The rule is: if $s_k$ makes a tuple of $e_k$ from column $j_k$, the element in column
@@ -1760,7 +1790,15 @@ $W$. The calculus gains two rules.
 \end{enumerate}
 In a witness term the inner type is taken with $\bot$ in the place of every relation atom and
 every equality that has a variable of $Y$ as an argument, since a type cannot quantify
-universally over such a variable. A relation whose definition contains no relation variable
+universally over such a variable. The variables of $Y$ then occur in the inner type $\chi$
+in type literals only, and the quantifier of the term is an abbreviation that stays within
+the types: $\forall Y.(\bigand_{l \ne j} u_l(z_l) \to \chi)$ stands for the conjunction, over
+all choices of an atom $\beta_l$ in $u_l$ for every $z_l$ in $Y$, of
+$\lnot\bigand_l \exists z.\,\beta_l(z) \lor \chi_{\bar\beta}$, where $\chi_{\bar\beta}$ is
+$\chi$ with every literal $t(z_l)$ replaced by $\top$ or $\bot$ according to whether
+$\beta_l \in t$. The two are equivalent because the truth of $\chi$ depends on the values of
+$Y$ only through their atoms. So $\forall$ and $\lnot$ are still applied to simple types only,
+and relation atoms and equalities occur positively. A relation whose definition contains no relation variable
 is replaced by its body.
 \end{definition}
 
@@ -1916,6 +1954,13 @@ negated formula if that is a type program, and the second rule is unsound as pri
 If $\fv(\varphi) \subseteq V$, then $\must_V(\lnot\varphi) = \Cs_V \setminus \may_V(\varphi)$
 and $\may_V(\lnot\varphi) = \Cs_V \setminus \must_V(\varphi)$.
 \end{lemma}
+\begin{proof}
+No variable is hidden, so the projection of $\varphi$ is $\varphi$ and that of
+$\lnot\varphi$ is $\lnot\varphi$. Let $m \in \Cs_V$. Then $m \in \must_V(\lnot\varphi)$ iff
+$\varphi$ fails under all $\Ic,\sigma$ with the abstract model $m$, that is, iff
+$m \notin \may_V(\varphi)$. And $m \in \may_V(\lnot\varphi)$ iff $\varphi$ fails under some
+$\Ic,\sigma$ with the abstract model $m$, that is, iff $m \notin \must_V(\varphi)$.
+\end{proof}
 
 So for types without equalities, the negation of a best lower type is a best upper type of the
 negated program, and the negation of a best upper type is a best lower type. Rule (C9) passes
@@ -2203,7 +2248,7 @@ have a cycle.
   the rule of Case~3 gave 120 grown databases without a match.
 \end{itemize}
 \begin{itemize}
-\item \emph{Lemma~\ref{lem:finite}.} The finite database of the lemma was built with
+\item \emph{Lemma~\ref{lem:finite}.} The finite database of the lemma was first built with
   histories of as many entries as the query has atoms plus two, which is less than the lemma
   asks for, and with one level more than the query has variables. It was built for every
   tenth abstract model in the checks of Theorem~\ref{thm:cq} and
@@ -2213,13 +2258,17 @@ have a cycle.
   folding is degenerate or has a cycle. Each of these 1,752 and 498 databases satisfies the
   schema, has the given inhabited atoms, and the query fails in it, at the named elements
   where it has visible variables. Four more would have had over 20,000 elements and were not
-  built.
+  built. For a part of these cases the database was also built with histories as deep as the
+  lemma states, $K_0 + p + n$ entries after the first, with $n$ in the place of $K_0$ for the
+  rules of Theorem~\ref{thm:boolean}: for 571 and 351 cases, with the same result; 13 and 39
+  more would have had over 150,000 elements.
 \end{itemize}
 The other two schemas gave the same results with similar numbers, the third with 150 queries
 in the place of 400. Case~2 needs an extensional with three columns and occurred 4 times
 there. In the third schema most grown databases for Theorem~\ref{thm:boolean} are only one or
 two levels deeper than the query has atoms, 89 of 510 are three levels deeper. One grown database of the third schema was not built, because it would have been too large,
-and of its finite databases 348 and 94 were built and 221 and 118 were too large.
+and of its finite databases 348 and 94 were built and 221 and 118 were too large; with the
+depth of the lemma, 49 and 9 were built.
 
 For rungs 3 to~7:
 \begin{itemize}
@@ -2256,10 +2305,49 @@ For rungs 3 to~7:
   described there. For Proposition~\ref{prop:noncomp}, with $g$ given the column types of
   $e$, the two programs had the same best lower type in all 940 abstract models, and in 336
   of them the database of the proof refuted the second disjunction.
+\item \emph{Definition~\ref{def:rels}.} For 400 random inner types with relation atoms and
+  equalities, the universal quantifier of a witness term and the conjunction over atoms that
+  it abbreviates had the same value at all 9,335 assignments tried in random databases, and
+  were true at 3,674 of them.
 \end{itemize}
 The soundness theorems of rungs 4 to~6 are Theorem~1 of~\C, which is checked there on 4,000
 random programs. Proposition~\ref{prop:exact}, Theorem~\ref{thm:undec} and the types that
 Examples~\ref{ex:rec} and~\ref{ex:neggain} take from~\C{} have their checks there as well.
+
+The steps of the remaining proofs are carried out on random instances:
+\begin{itemize}
+\item \emph{Lemma~\ref{lem:eqtypes}.} For 400 random types with equalities over two variables,
+  the truth value at 34,841 pairs of a database and an assignment was that of the type in the
+  canonical database of the abstract model, for 6,543 abstract models. In 5,740 of these
+  pairs the two variables had different values with one atom; identifying the values gave a
+  database with the same inhabited atoms, the type held there in all 2,506 cases in which it
+  had held before, and a simple type kept its value in all cases. For 60 abstract models, the
+  formula of~(c) held in exactly the abstract models above it, among all 5,326 abstract
+  models over two variables.
+\item \emph{Lemma~\ref{lem:canonical}.} For 150 random programs on each of the rungs 4 and~5
+  and every non-empty set $V$ of their free variables, 2,043 and 2,198 cases of a database
+  and an assignment: where the projection held, in 701 and 672 cases, it held in the
+  canonical database of the abstract model. Where it held in the canonical database of an
+  abstract model, it held in that of the abstract model above it, in 300 and 332 pairs. The
+  database of the pairs $(d,K)$ was a database with the abstract model asked for in all
+  2,343 and 2,530 cases, and where the projection held in it, in 780 and 748 cases, it held
+  in the database it was made from.
+\item \emph{Lemma~\ref{lem:neg}.} For 400 random programs with negation and 23,247 pairs of a
+  database and an assignment, in 4,439 groups with one abstract model, the negated program
+  held throughout a group exactly if the program held nowhere in it, and somewhere exactly
+  if the program failed somewhere. This is the lemma with the sample in the place of all
+  databases.
+\item \emph{The facts about forests in Section~\ref{sec:thin}.} In 400 random forests with up
+  to 10 vertices, none of the 12,356 walks that never go back visited a vertex twice, and
+  all of them rose and then fell; of 8,000 families of subtrees, the 5,727 that met pairwise
+  had a common vertex.
+\item \emph{Theorem~\ref{thm:undec}.} For 300 random programs of rung~5 and 5,634 assignments,
+  a program that held, in 1,489 cases, still held after two elements of one atom were
+  identified. In 300 random finite databases with the schema of the theorem, a segment of
+  the integers was mapped to each of the 545 elements of $a$, all 21,255 configurations
+  derived on the segment were derived at the image, and for two machines that halt
+  $\varphi_M$ held at every element, in 1,090 cases.
+\end{itemize}
 
 The databases in these checks are small, and the random ones are samples. The checks support
 the proofs and do not replace them. Grown databases are infinite as a rule. The checks use

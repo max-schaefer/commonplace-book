@@ -37,7 +37,10 @@ The script checks, for the first schema of layers_rungs_0_to_2.py unless it says
     lower type, and the negated programs of Examples 9 and 10;
  7. Proposition 9, with a schema in which a second extensional g has the column types of e:
     the two programs have the same best lower type, and there are abstract models in which
-    the first disjunction must hold and a database refutes the second.
+    the first disjunction must hold and a database refutes the second;
+ 8. Definition 6: the universal quantifier of a witness term over an inner type that contains
+    relation atoms and equalities without its variables is equivalent to a conjunction over
+    atoms, which is a type; on random inner types and databases.
 
 Every statement is an assertion; the counts are printed.
 """
@@ -46,7 +49,7 @@ import ttc
 from ttc import World
 from pretty import namer
 from two_sided import (lower, upper, holds, projection_holds, random_database, satisfies_schema, distinct, fv,
-                       conj, disj, conj_all, exists, show, BOT)
+                       conj, disj, conj_all, exists, forall, show, BOT, TOP)
 import layers_rungs_0_to_2 as R
 
 # ---------- random programs without negation ----------
@@ -340,6 +343,39 @@ def check_noncompositional(nm):
     assert refuted == differ
     assert differ > 0
 
+def check_witness_quantifier(rnd, props, n):
+    """Definition 6: the universal quantifier of a witness term over an inner type with
+    relation atoms and equalities that do not contain its variables is the conjunction, over
+    the atoms for these variables, of 'one of the atoms is not inhabited, or the inner type
+    with its literals on these variables decided'."""
+    W = ttc.W; atoms = range(1 << len(W.sym)); cases = true = 0
+    def inner(depth, Y):
+        if depth == 0 or rnd.random() < 0.3:
+            kind = rnd.randrange(4)
+            if kind < 2: return ('lit', rnd.choice(Y), rnd.choice(props))
+            if kind == 2: return ('rel', 'r', (rnd.choice(['x', 'v']),))
+            return ('eq', 'x', 'v')
+        return (rnd.choice(['and', 'or']), inner(depth - 1, Y), inner(depth - 1, Y))
+    def decide(f, beta):
+        if f[0] == 'lit' and f[1] in beta: return TOP if (f[2] >> beta[f[1]]) & 1 else BOT
+        if f[0] in ('and', 'or'): return (f[0], decide(f[1], beta), decide(f[2], beta))
+        return f
+    for _ in range(n):
+        Y = ['y1', 'y2'][:rnd.randrange(1, 3)]; u = {y: rnd.choice(props) for y in Y}
+        chi = inner(3, Y); premise = conj_all([('lit', y, u[y]) for y in Y])
+        left = forall(Y, ('or', ('not', premise), chi)); right = TOP
+        for choice in itertools.product(*[[b for b in atoms if (u[y] >> b) & 1] for y in Y]):
+            inhabited = conj_all([('ex', 'z', ('lit', 'z', 1 << b)) for b in choice])
+            right = ('and', right, ('or', ('not', inhabited), decide(chi, dict(zip(Y, choice)))))
+        db = None
+        while db is None: db = random_database(rnd, R.SCHEMA, max_atoms=4, max_copies=2)
+        D = range(len(db[0])); rho = {'r': frozenset((d,) for d in D if rnd.random() < 0.5)}
+        for x in D:
+            for v in D:
+                value = holds(left, db, {'x': x, 'v': v}, rho)
+                assert value == holds(right, db, {'x': x, 'v': v}, rho); cases += 1; true += value
+    return cases, true
+
 def main():
     ttc.W = World(['a', 'b', 'c']); W = ttc.W; a, b, c = (W.sym[k] for k in 'abc'); nm = namer()
     props = [a, b, c, W.neg(a), W.neg(b), W.neg(c)]
@@ -370,6 +406,9 @@ def main():
     R.SCHEMA = {'e': (a, b), 'f': (c, a), 'g': (a, b)}
     print(f"schema e(a,b), f(c,a), g(a,b): {len(R.all_sets())} admissible sets of atoms")
     check_noncompositional(nm)
+    cases, true = check_witness_quantifier(rnd, props, 400)
+    print(f"  8. Definition 6, the quantifier of a witness term as a conjunction over atoms: 400 inner types with relation atoms "
+          f"and equalities, {cases} assignments in random databases, the two forms agree (true in {true})")
     print("all assertions passed")
 
 if __name__ == '__main__':

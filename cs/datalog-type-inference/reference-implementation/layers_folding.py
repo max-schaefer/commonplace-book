@@ -54,7 +54,9 @@ The script checks, for two schemas with binary extensionals and one with a terna
     sets of atoms, and the game on a disjunction in which the database chooses the disjunct;
  9. Lemma 7: for every tenth abstract model of 3 to 6 at which the query need not hold, and
     for a third of the cases of 7 with a grown database, the finite database of the lemma, with
-    histories as deep as the query has atoms, is a database in which the query fails.
+    histories as deep as the query has atoms, is a database in which the query fails; for a
+    part of these also with histories as deep as the lemma states, with the number of atoms
+    as an upper bound for the depth of the rule in 7.
 
 Every statement except the count of the search is an assertion; the counts are printed.
 """
@@ -323,6 +325,7 @@ def unravelling(db, starts, depth, rnd):
     return (kinds, rels, {}), image
 
 BUDGET = 25000          # elements of a grown database; `main` sets it for every schema
+FULL = 150000           # elements of a finite database with the depth of Lemma 7
 
 def grown(A, depth, rnd, rule=None, least=None):
     """A grown database with a root for every atom in A, cut off below the given depth: the
@@ -652,7 +655,7 @@ def check_fold_in_thin(rnd, props, n, most):
 
 def new_counts():
     return dict(queries=0, folded=0, models=0, empty=0, empty_models=0, forest=0, forest_models=0, outside=0, sound=0,
-                cyclic=0, cyclic_models=0, gain=0, refuted=0, skipped=0, finite=0, large=0, reasons={})
+                cyclic=0, cyclic_models=0, gain=0, refuted=0, skipped=0, finite=0, large=0, full=0, deep=0, reasons={})
 
 def theorem_case(q, rnd, per_query, counts):
     """One query with a visible variable in every component: Theorem 4, Corollary 2 and
@@ -709,6 +712,11 @@ def theorem_case(q, rnd, per_query, counts):
                 if db is None: counts['large'] += 1; continue
                 assert satisfies_schema(db, S) and set(db[0]) == set(A) and len(set(at.values())) == len(V)
                 assert not matches(q, db, at); counts['finite'] += 1
+                if counts['finite'] % 3 == 0:                       # with the depth that the lemma states
+                    full = (len(path) - 1 if path else 0) + len(variables(q)) + len(atoms)
+                    db, at = finite_db(A, full, len(variables(q)) + 1, path_rule(path, order[0]) if path else None, named, FULL)
+                    if db is None: counts['deep'] += 1; continue
+                    assert satisfies_schema(db, S) and set(db[0]) == set(A) and not matches(q, db, at); counts['full'] += 1
 
 def check_theorem(rnd, props, n, per_query, most):
     plain, copied, split, same = new_counts(), new_counts(), new_counts(), new_counts()
@@ -736,7 +744,7 @@ def check_theorem(rnd, props, n, per_query, most):
 def check_boolean(rnd, props, n, per_query, most):
     S = R.SCHEMA; sets = R.all_sets()
     counts = dict(queries=0, separated=0, changed=0, empty=0, empty_sets=0, trees=0, sets=0, must=0, held=0, roots=0,
-                  unfit=0, grown=0, deep=0, skipped=0, searched=0, found=0, chains=0, finite=0, large=0, kinds={})
+                  unfit=0, grown=0, deep=0, skipped=0, searched=0, found=0, chains=0, finite=0, large=0, full=0, toodeep=0, kinds={})
     for number in range(n):
         chain = number % 5 == 4
         if number % 5 == 0: q = boolean_query(rnd, props, True)
@@ -798,6 +806,10 @@ def check_boolean(rnd, props, n, per_query, most):
                 if db is None: counts['large'] += 1; continue
                 assert satisfies_schema(db, S) and set(db[0]) == set(A)
                 assert not matches(qf, db, {}) and not matches(q, db, {}); counts['finite'] += 1
+                full = len(qf[0]) + len(variables(q)) + len(q[0])                       # with the depth that the lemma states
+                db, _ = finite_db(A, full, len(variables(q)) + 1, lambda e, i, l, up, state, rule=rule: rule(e, i, l, up), (), FULL)
+                if db is None: counts['toodeep'] += 1; continue
+                assert satisfies_schema(db, S) and set(db[0]) == set(A) and not matches(q, db, {}); counts['full'] += 1
             if counts['sets'] % 4 == 0:                                        # a finite database, by search
                 counts['searched'] += 1
                 counts['found'] += R.search(R.reroot(hy, vs[0]), A, rnd, 300) is not None
@@ -922,7 +934,10 @@ def main():
         done = plain['finite'] + copied['finite'] + split['finite'] + same['finite']
         large = plain['large'] + copied['large'] + split['large'] + same['large']
         print(f"  9. Lemma 7: finite databases in which the query fails, for {done} of the abstract models of 3 to 6 at their "
-              f"named elements and for {r['finite']} of the cases of 7; {large} and {r['large']} more would have over 20,000 elements")
+              f"named elements and for {r['finite']} of the cases of 7; {large} and {r['large']} more would have over 20,000 elements; "
+              f"with histories as deep as the lemma states, for {plain['full'] + copied['full'] + split['full'] + same['full']} and "
+              f"{r['full']} of these, and {plain['deep'] + copied['deep'] + split['deep'] + same['deep']} and {r['toodeep']} more would "
+              f"have over 150,000 elements")
         if idx == 0: check_examples(rnd, nm)
     print("all assertions passed")
 
