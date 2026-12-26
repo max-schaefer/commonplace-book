@@ -76,6 +76,8 @@ system.
   best lower type in polynomial time. If a cycle survives the folding, the
   query must hold nowhere. For a tree without a visible variable
   the disjunction over all roots is best, which an earlier version left open.
+  The databases that refute a query are infinite at first and are wound up
+  into finite ones, so the results hold for finite databases as well.
 - `popl10-review.tex`, `popl10-addendum.tex`, `popl10-addendum-2.tex`,
   `popl10-addendum-3.tex` and `popl10-layers.tex`: the LaTeX sources. To
   rebuild a PDF, run `pdflatex` twice on its source. All five use standard

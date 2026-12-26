@@ -52,6 +52,7 @@
 \newcommand{\Hc}{\mathcal{H}}
 \newcommand{\Ic}{\mathcal{I}}
 \newcommand{\Jc}{\mathcal{J}}
+\newcommand{\Dc}{\mathcal{D}}
 \newcommand{\fold}[1]{#1^{\mathsf{f}}}
 \newcommand{\all}[1]{\forall #1}
 \newcommand{\bigand}{\textstyle\bigwedge}
@@ -242,10 +243,11 @@ An earlier version of this note left one question open: whether the disjunction 
 roots is a best lower type of a tree query without a visible variable in which no two atoms of
 one extensional share a variable in the same column. It is (Theorem~\ref{thm:boolean}). That
 version also left out the conjunctive queries that are not trees; Theorem~\ref{thm:cq} covers
-them. Two things are not done. The databases of Theorem~\ref{thm:boolean} are infinite, and I
-have not looked for finite ones. And for disjunctions beyond
-Proposition~\ref{prop:disjtree} there is no closed form here, although the thin databases are
-the worst databases on rung~3 as well.
+them. The databases in the proofs of these theorems are infinite, and
+Lemma~\ref{lem:finite} winds them up into finite ones, so nothing depends on infinite
+databases. One thing is not done: for disjunctions beyond Proposition~\ref{prop:disjtree}
+there is no closed form here, although the thin databases are the worst databases on rung~3
+as well.
 
 % =====================================================================
 \section{Setting}\label{sec:setting}
@@ -896,7 +898,9 @@ databases are the worst databases for a lower type, and they can be built freely
 the end of the section a query is in flat form, a set of atoms and literals. Its variables and
 atoms form a graph with an edge between every atom and each of its arguments; a
 \emph{component} of the query is a component of this graph, and it \emph{has a cycle} if it is
-not a tree. Two atoms with two common variables are a cycle.
+not a tree. Two atoms with two common variables are a cycle. As everywhere on this rung, the
+arguments of an atom are pairwise different variables, and every extensional has at least two
+columns.
 
 \begin{definition}[grown databases]\label{def:grown}
 Let $A$ be a non-empty set of atoms that satisfies $\Sigma_\Sc$. A \emph{grown database} for
@@ -911,8 +915,25 @@ We say that $d$ \emph{makes} the tuple, \emph{from} column $i$, and that the new
 
 The elements and tuples of a grown database form a forest. Draw an edge between a tuple of
 $e$ and its component in column $i$, with the \emph{label} $(e,i)$. A tuple hangs below its
-maker, an element below the tuple in which it was made, and the roots are on top. A path in
-this forest that visits no element or tuple twice rises for a number of edges and then falls.
+maker, an element below the tuple in which it was made, and the roots are on top. So every
+element and every tuple has at most one edge upwards, and by going upwards one arrives at a
+root. Three facts about forests and trees are used below.
+\begin{itemize}
+\item \emph{A path that visits no element or tuple twice rises for a number of edges and then
+  falls.} If it fell along one edge and rose along the next, both would be the one edge that
+  leads upwards from the vertex between them, and the path would return to where it came from.
+\item \emph{A walk that never goes back along the edge it has just used visits nothing twice.}
+  Otherwise take a part of the walk that returns to its first vertex and is as short as
+  possible. It visits no other vertex twice, and it has more than two edges, because the walk
+  never goes back. So it is a cycle, and a forest has none.
+\item \emph{Subtrees $P_1,\dots,P_n$ of a tree that meet pairwise have a common vertex.} Choose
+  a root, and let $r_i$ be the vertex of $P_i$ nearest to it. Every vertex of $P_i$ lies
+  below $r_i$ or is $r_i$. If $P_i$ and $P_j$ meet in $c$, then $r_i$ and $r_j$ both lie on
+  the way from $c$ up to the root. So any two of the $r_i$ lie on one such way; let $r_1$ be
+  the one farthest from the root. For every $j$, a vertex $c$ in which $P_1$ and $P_j$ meet
+  lies below $r_1$ or is $r_1$, and the way from $c$ up to $r_j$ belongs to $P_j$ and goes
+  through $r_1$. So $r_1$ lies in every $P_j$.
+\end{itemize}
 
 \begin{lemma}[grown databases]\label{lem:grown}
 Let $A$ be as in Definition~\ref{def:grown}.
@@ -946,10 +967,12 @@ $\sigma'$, the map $\pi$ would carry it to $\Ic$ and $\sigma$, as in the proof o
 Lemma~\ref{lem:largest}.
 \end{proof}
 
-Part (c) is the counterpart of Lemma~\ref{lem:largest}. It uses only that a program is
-preserved under maps that preserve atoms and extensionals, so it holds for the programs of
-rung~3 as well. There is one largest database for every $A$, and there are many grown ones:
-their makers choose.
+Part (c) is the counterpart of Lemma~\ref{lem:largest}. Its proof uses one property of a
+program: if it holds in $\Jc$ under an assignment, it holds in $\Ic$ under the image of the
+assignment. For a type literal this is so because $\pi$ preserves atoms, for an atom of an
+extensional because $\pi$ preserves extensionals, and the property passes through $\land$,
+$\lor$ and $\exists$. So (c) holds for the programs of rung~3 with the same proof. There is
+one largest database for every $A$, and there are many grown ones: their makers choose.
 
 \begin{definition}[folding]\label{def:fold}
 Let $\varphi$ be a conjunctive query with the visible variables $V$. Let $\approx$ be the
@@ -1000,7 +1023,8 @@ its extensional, and $x$ would stand in both in the column in which $\theta(x)$ 
 which a separated query excludes. So the map is injective on the neighbours of every variable
 and of every atom. Now take a path between two variables or atoms of $\varphi$, or a cycle,
 that visits none of them twice. Its image is a walk in the forest that never goes back along
-the edge it has just used, and such a walk does not return to where it has been. So the map
+the edge it has just used, and by the second fact above such a walk visits nothing twice. So
+the map
 is injective on every component, and no component has a cycle.
 \end{proof}
 
@@ -1035,7 +1059,8 @@ inhabited atoms $A$ will do.
 
 Otherwise, by~($*$), every node has an open edge that it is not behind. So no node is behind
 all open edges. The parts behind the edges are subtrees of the tree of nodes and atoms.
-Subtrees of a tree that meet pairwise have a common vertex, and a part that contains an atom
+By the third fact of Section~\ref{sec:thin} they have a common vertex if they meet pairwise,
+and a part that contains an atom
 contains its arguments. Hence there are two open edges $(G_1,z_1)$ and $(G_2,z_2)$ with no
 node behind both. The path from $z_1$ to $z_2$ in the tree then leaves $z_1$ through $G_1$ and
 reaches $z_2$ through $G_2$: it is $z_1, G_1, z_2$ if $G_1 = G_2$, and otherwise
@@ -1072,7 +1097,8 @@ $L_1,\dots,L_{2k}$ be the labels of the edges on the path from $G_1$ to $G_2$ in
 label of an edge between an atom of $h$ and its argument in column $i$ being $(h,i)$. Then
 $L_1 = L_{2k} = (e,j)$, and two labels in a row are different: at an atom they name two of its
 columns, and at a node they name the columns in which the node stands in two of its atoms,
-and $\tau$ is separated. For a tuple $t$ of $\Jc$ let $\mathrm{up}(t)$ be the sequence of the
+and $\tau$ is separated. In particular $k \ge 2$, since for $k = 1$ the atoms $G_1$ and $G_2$
+would share $x_1$ in column $j$. For a tuple $t$ of $\Jc$ let $\mathrm{up}(t)$ be the sequence of the
 labels on the way from $t$ upwards. Rule: a tuple $t$ of $e$ that is made from column $j$ gets
 $\gamma_2$ in column $m$ if $\mathrm{up}(t)$ begins with $L_{2k}, L_{2k-1}, \dots, L_{k+1}$,
 and $\gamma_1$ otherwise. Its maker knows $\mathrm{up}(t)$.
@@ -1107,9 +1133,8 @@ then it was made in the second column of $f$, or it was made in that tuple. In b
 makes its tuple of $f$ from the first column, so its partner $v$ is made in the second column
 of $f$ and gives itself a successor in $c$ as well. This query must hold nowhere.
 
-The database of the proof is infinite in general. I have not tried to make it finite. In the
-search of Section~\ref{sec:checks} a finite database in which the query fails turned up for
-nearly all sets of atoms that were tried.
+The database of the proof is infinite in general. Lemma~\ref{lem:finite} makes a finite one
+from it.
 
 \subsection{Every conjunctive query}\label{sec:allcq}
 
@@ -1144,6 +1169,122 @@ variables must hold exactly where every conjunct must. A separated tree query is
 its root, so Theorem~\ref{thm:best} gives the conjuncts for the $\tau_v$, and
 Theorem~\ref{thm:boolean} gives those for the $\kappa$.
 \end{proof}
+
+\paragraph{Finite databases.} A database may be infinite here, and the grown databases
+usually are. Nothing changes if only finite databases are admitted. The reason is that the
+grown databases of the proofs are made by rules that look only a bounded way upwards, and such
+a database can be wound up into a finite one. In a grown database, the \emph{history} of an
+element is a sequence of entries. Its first entry is the atom of the element and how it was
+made: as a root, with the name of the root if it has one, or in column $l$ of a tuple of $e$
+that was made from column $i$. The rest is the history of the maker of that tuple, if there
+is one. A rule for the atoms of new elements is \emph{local} with depth $K_0$ if the atom of
+an element made in a tuple depends only on the extensional, on its column, on the column of
+the maker and on the first $K_0 + 1$ entries of the history of the maker.
+
+\begin{lemma}[finite databases]\label{lem:finite}
+Let $\varphi$ be a conjunctive query with $n$ atoms, $p$ variables and the visible variables
+$V$, and let $(\alpha,A) \in \Cs_V$. Let $\Jc$ be grown for $A$ by a local rule from one root
+for every atom in $A$ and one more root $c_x$, with the name $x$ and the atom $\alpha(x)$,
+for every $x \in V$. If the projection of $\varphi$ to $V$ fails in $\Jc$ under
+$x \mapsto c_x$, then there are a finite database with the inhabited atoms $A$ and pairwise
+different elements $d_x$ with the atoms $\alpha(x)$ such that the projection fails under
+$x \mapsto d_x$.
+\end{lemma}
+\begin{proof}
+Let the rule have depth $K_0$, and put $K = K_0 + p + n$ and $N = p + 1$. A \emph{state} is
+the sequence of the first $K+1$ entries of the history of an element of $\Jc$. There are
+finitely many states. The state of an element determines from which columns it makes tuples,
+and by locality it determines the states of the elements made in them: the history of such an
+element is its own entry followed by the history of its maker. The database $\Dc$ has the
+pairs $(s,i)$ of a state and a \emph{level} $i$ modulo $N$ as its elements, with the atom of
+the first entry of $s$. For every state $s$, every level $i$ and every tuple that an element
+with the state $s$ makes, $\Dc$ has the tuple with $(s,i)$ in the column of the maker and
+$(s',i+1)$ in the other columns, for the states $s'$ of the elements made in it. We say that
+$(s,i)$ makes this tuple and that the others are made in it. Let $d_x = (s_x,0)$ for the
+state $s_x$ of $c_x$.
+
+$\Dc$ is a finite database with the inhabited atoms $A$: tuples lie within the column types,
+and an element whose atom lies in $u^e_c$ makes a tuple of $e$ from column $c$, or its state
+says that it was made in column $c$ of a tuple of $e$, and then the state of the maker in
+$\Jc$, on the level before, makes such a tuple. Two facts are used.
+\begin{enumerate}[label=(\roman*)]
+\item An element $a$ of $\Dc$ stands in column $c$ of exactly one tuple of $e$, which it
+  makes, unless its state says that it was made in column $c$ of a tuple of $e$; then it was
+  made in every tuple of $e$ in which it stands in column $c$. So the maker of a tuple of
+  $\Dc$ is its only component whose state does not say that it was made in its column.
+\item For elements $a$ and $b$ of $\Dc$ or $\Jc$ write $a \sim_j b$ if their histories agree
+  in the first $j+1$ entries and, where both are in $\Dc$, their levels agree. Let
+  $a \sim_j b$ with $j > K_0$, and let $t$ and $t'$ be tuples of $e$ with $a$ and $b$ in
+  column $c$. Then the components of $t$ and $t'$ in every column are related by
+  $\sim_{j-1}$. For if $a$ and $b$ make $t$ and $t'$, the rule gives the new elements the
+  same atoms, and their histories are their entries followed by those of $a$ and $b$. And if
+  $a$ and $b$ were made in $t$ and $t'$, the histories of the makers are those of $a$ and $b$
+  without the first entry, so the makers are related by $\sim_{j-1}$, and the other
+  components are made by them.
+\end{enumerate}
+Suppose that $\theta$ satisfies $\varphi$ in $\Dc$ and sends every $x \in V$ to $d_x$.
+
+\emph{Related variables.} If $x \approx y$, then $\theta(x) \sim_{K-p} \theta(y)$. The
+equivalence $\approx$ arises from equality in fewer than $p$ steps, each of which takes two
+atoms $e(\bar z)$ and $e(\bar z')$ with $z_c$ and $z'_c$ already related and relates $z_l$
+with $z'_l$ for all $l$. If related variables have values related by $\sim_j$ before a step,
+they have values related by $\sim_{j-1}$ after it, by~(ii), since $\sim_{j-1}$ is an
+equivalence.
+
+\emph{The folding is not degenerate.} Two visible variables $x \approx y$ would give
+$d_x \sim_0 d_y$, but the first entries name different roots. Two arguments of an atom that
+are related would give two components of a tuple of $\Dc$ related by $\sim_0$. Two elements
+made in a tuple differ in the column of their first entry, and the maker differs from them in
+its level.
+
+\emph{The components of $\fold{\varphi}$.} For a variable $r$ of $\fold{\varphi}$, the
+values of the variables in its class agree in their level and their first entry. Say that an
+atom $F$ of $\fold{\varphi}$ is \emph{above} $r$ if $r$ stands in $F$ in the column in which,
+by that entry, $\theta(r)$ was made. As $\fold{\varphi}$ is separated, at most one atom is
+above $r$. An atom $F$ comes from an atom $E$ of $\varphi$, and by~(i) it is above all its
+arguments but one, which corresponds to the maker of $\theta(E)$ and whose level is one less
+than that of the others. Take a component with $p'$ variables and $q'$ atoms. The number of
+pairs of a variable and an atom above it is the number of its edges minus $q'$, and it is at
+most $p'$. If the component has a cycle, it has at least $p' + q'$ edges, so every variable
+has an atom above it. Going from a variable to the maker of the atom above it then never
+ends, so it returns to a variable after at most $p$ steps, each of which lowers the level by
+one. That contradicts $N = p + 1$. So the component is a tree, with $p' + q' - 1$ edges, and
+exactly one of its variables has no atom above it. A visible variable has none, because its
+value is a root. So the component has at most one visible variable.
+
+\emph{Lifting.} We define an assignment $\theta'$ for $\fold{\varphi}$ in $\Jc$. In every
+component start with the visible variable $x$ and $\theta'(x) = c_x$, or with any variable
+$r$ and an element of $\Jc$ whose state is that of $\theta(r)$. Then go through the atoms of
+the component so that each has exactly one argument $r$ that is already treated; the
+component is a tree. Let the atom come from $E$ in $\varphi$, with $r$ in column $c$, and let
+$t'$ be the tuple of $\Jc$ with $\theta'(r)$ in column $c$, which exists by~(2). Let
+$\theta'$ send the other arguments to the components of $t'$. By~(ii) and the first step,
+$\theta'(r) \sim_j \theta(x)$ holds for every treated $r$ and every $x$ in its class with
+$j \ge K - p - n = K_0$, and with $j > K_0$ before the last atom is treated, as (ii) needs.
+In particular $\theta'(r)$ has the atom of the $\theta(x)$, so $\theta'$ satisfies the
+literals of $\fold{\varphi}$. It satisfies its atoms and sends $x$ to $c_x$. By
+Lemma~\ref{lem:fold}(a) the projection of $\varphi$ holds in $\Jc$ under $x \mapsto c_x$,
+against the assumption.
+\end{proof}
+
+The grown databases behind Theorems~\ref{thm:boolean} and~\ref{thm:cq} can be made by local
+rules. So \emph{both theorems hold for finite databases as well, with a finite database in
+the last sentence of Theorem~\ref{thm:cq}.} In case~(a) of Theorem~\ref{thm:cq} the query
+fails in every grown database with the visible variables at different roots, so any local
+rule will do, for instance the first atom of every column type. The rules in the proof of
+Theorem~\ref{thm:boolean} look at the columns and at $\mathrm{up}(t)$ up to $k$ labels, so
+they are local with depth $k$. There remains a component $\tau_v$ of $\fold{\varphi}$ whose
+closed form fails. Take the nodes $w_0,\dots,w_K$, the steps and the atoms
+$\beta_0,\dots,\beta_K$ from the proof of Theorem~\ref{thm:best}, and let $s_0$ be the root
+$c_v$. The rule is: if $s_k$ makes a tuple of $e_k$ from column $j_k$, the element in column
+$l_k$ gets the atom $\beta_{k+1}$ and is called $s_{k+1}$. Whether an element is $s_k$ can be
+read from $k+1$ entries of its history, so the rule is local with depth $K$. For $k > 0$,
+$s_k$ was made in column $l_{k-1}$ of $e_{k-1}$, and step $k$ enters through another column
+or extensional, because $\tau_v$ is separated. So $s_k$ makes its only tuple of $e_k$ with
+itself in column $j_k$, and $\tau_v$ fails at $c_v$ as in the proof of
+Theorem~\ref{thm:best}. For conjunctive queries and their disjunctions the equality of
+$\must$ over finite and over all databases also follows from a general theorem on the guarded
+fragment, Theorem~1.2 of~[2], which gives no construction.
 
 So the best lower type of a conjunctive query is found in polynomial time: congruence closure
 for $\approx$, a test for cycles, and closed forms of linear size. A cycle never helps. If it
@@ -1530,8 +1671,8 @@ program of rung~2, and Theorem~\ref{thm:cq} gives its best lower types there. Wi
 in the abstract models they are put together as follows.
 
 \begin{proposition}\label{prop:eqfold}
-Let $\varphi$ be a conjunctive query without equalities and $V \subseteq \fv(\varphi)$. For
-an equivalence $\varepsilon$ on $V$ let $\varphi_\varepsilon$ be $\varphi$ with every visible
+Let $\varphi$ be a conjunctive query without equalities, in which an atom may have the same
+variable in two columns, and let $V \subseteq \fv(\varphi)$. For an equivalence $\varepsilon$ on $V$ let $\varphi_\varepsilon$ be $\varphi$ with every visible
 variable replaced by a representative of its class, and let $\lambda_\varepsilon$ be the best
 lower type of $\varphi_\varepsilon$ over the representatives that Theorem~\ref{thm:cq} gives,
 or $\bot$ if an atom of $\varphi_\varepsilon$ has the same variable in two columns. Then
@@ -1548,7 +1689,8 @@ $\Ic,\sigma$ have the abstract model $m$. Then $\lambda_\varepsilon$ holds under
 it is a lower type of $\varphi_\varepsilon$, so the projection of $\varphi_\varepsilon$ holds
 under $\sigma$. As $\sigma$ gives the variables of a class one value, the projection of
 $\varphi$ holds as well. Conversely let $\lambda_\varepsilon$ fail. By Theorem~\ref{thm:cq}, or by
-Lemma~\ref{lem:grown} if an atom of $\varphi_\varepsilon$ has the same variable twice, there
+Lemma~\ref{lem:grown}(a) and~(c) if an atom of $\varphi_\varepsilon$ has the same variable
+twice, so that it is false in every grown database, there
 are a database and an assignment $\sigma'$ of the representatives with the abstract model
 $(\alpha_\varepsilon,A)$ that sends them to different elements and falsifies the projection of
 $\varphi_\varepsilon$. Let $\sigma$ give every visible variable the value of its
@@ -1563,10 +1705,29 @@ Lemma~\ref{lem:canonical}(b).
 For the join of Example~\ref{ex:eq}, the folding is degenerate if $x$ and $y$ are different
 classes, and $\varphi_\varepsilon$ is $\exists z.\,e(x,z)$ if they are one. So the type of the
 proposition is $x \doteq y \land a(x)$, the best lower type that was found there. The
-disjunction ranges over all equivalences on $V$, so it is small only if $V$ is. A conjunctive
-query with equalities reduces to this case: an equality with a hidden side is solved, and an
-equality between two visible variables holds exactly in the abstract models whose
-$\varepsilon$ contains it.
+disjunction ranges over all equivalences on $V$, so it is small only if $V$ is.
+
+\paragraph{Queries with equalities.} Let $\varphi$ be a conjunction of atoms, literals and
+equalities under quantifiers, and $V \subseteq \fv(\varphi)$. Let $\sim$ be the least
+equivalence on its variables that contains its equalities, and $\varepsilon_0$ the restriction
+of $\sim$ to $V$. Choose a representative in every class of $\sim$, a visible one if there is
+one, and let $\varphi^\circ$ be $\varphi$ without its equalities and with every variable
+replaced by its representative. \emph{Then the disjunction of
+Proposition~\ref{prop:eqfold} for $\varphi^\circ$, restricted to the equivalences
+$\varepsilon \supseteq \varepsilon_0$, is a best lower type of $\varphi$ over $V$.} A visible
+variable that is not a representative does not occur in $\varphi^\circ$; the proposition and
+its proof do not need that it does. For the
+proof let $\Ic,\sigma$ have the abstract model $m = (\alpha,\varepsilon,A)$. An assignment
+that extends $\sigma$ and satisfies $\varphi$ gives the variables of a class of $\sim$ one
+value. So the projection of $\varphi$ fails if $\varepsilon \not\supseteq \varepsilon_0$.
+Otherwise it holds iff the projection of $\varphi^\circ$ does: an assignment for $\varphi$
+is one for $\varphi^\circ$, and an assignment for $\varphi^\circ$ that extends $\sigma$,
+applied to the representative of every variable, satisfies $\varphi$ and still extends
+$\sigma$, because $\sigma$ is constant on the classes of $\varepsilon_0$. Hence
+$m \in \must_V(\varphi)$ iff $\varepsilon \supseteq \varepsilon_0$ and
+$m \in \must_V(\varphi^\circ)$, and the claim follows from Proposition~\ref{prop:eqfold},
+since $\varepsilon' \subseteq \varepsilon$ and $\varepsilon' \supseteq \varepsilon_0$ give
+$\varepsilon \supseteq \varepsilon_0$.
 
 % =====================================================================
 \section{Rung 5: definitions and recursion}\label{sec:r5}
@@ -2020,7 +2181,10 @@ have a cycle.
   the element. The procedure computes the greatest set of states from which the atoms in the
   tuples that the element makes can be chosen so that these parts fail, the query fails from
   every root, and the new elements are in such states again. The query must hold iff the
-  state of some root is not in this set. For a single root the procedure agreed with the
+  state of some root is not in this set. The procedure thus rests on the two lemmas, as the
+  proof of the theorem does, and it is independent of the rest of that proof and of the
+  closed forms. The random databases and the two searches for finite databases rest on
+  neither lemma. For a single root the procedure agreed with the
   closed form in all 40,319 cases. On a variant of Example~\ref{ex:disj} without a visible
   variable, the disjunction of ``some $a$ in $c$ has a successor in $c$'' and ``some $a$ in
   $c$ has a successor outside $c$'', it found that the disjunction must hold for 184 of the
@@ -2038,9 +2202,24 @@ have a cycle.
   decision procedure agreed with the closed form for all 219 sets, and for the third query
   the rule of Case~3 gave 120 grown databases without a match.
 \end{itemize}
+\begin{itemize}
+\item \emph{Lemma~\ref{lem:finite}.} The finite database of the lemma was built with
+  histories of as many entries as the query has atoms plus two, which is less than the lemma
+  asks for, and with one level more than the query has variables. It was built for every
+  tenth abstract model in the checks of Theorem~\ref{thm:cq} and
+  Proposition~\ref{prop:eqfold} at which the query need not hold, with the path rule where
+  the closed form of a tree fails, and for a third of the grown databases in the check of
+  Theorem~\ref{thm:boolean}, with the rule of that proof, and for the queries there whose
+  folding is degenerate or has a cycle. Each of these 1,752 and 498 databases satisfies the
+  schema, has the given inhabited atoms, and the query fails in it, at the named elements
+  where it has visible variables. Four more would have had over 20,000 elements and were not
+  built.
+\end{itemize}
 The other two schemas gave the same results with similar numbers, the third with 150 queries
 in the place of 400. Case~2 needs an extensional with three columns and occurred 4 times
-there. One database of the third schema was not built, because it would have been too large.
+there. In the third schema most grown databases for Theorem~\ref{thm:boolean} are only one or
+two levels deeper than the query has atoms, 89 of 510 are three levels deeper. One grown database of the third schema was not built, because it would have been too large,
+and of its finite databases 348 and 94 were built and 221 and 118 were too large.
 
 For rungs 3 to~7:
 \begin{itemize}
@@ -2084,8 +2263,9 @@ Examples~\ref{ex:rec} and~\ref{ex:neggain} take from~\C{} have their checks ther
 
 The databases in these checks are small, and the random ones are samples. The checks support
 the proofs and do not replace them. Grown databases are infinite as a rule. The checks use
-finite pieces of them: for Theorem~\ref{thm:cq} as deep as a match can reach from a root, and
-for Theorem~\ref{thm:boolean} a few levels deeper than the query.
+finite pieces of them, for Theorem~\ref{thm:cq} as deep as a match can reach from a root and
+for Theorem~\ref{thm:boolean} a few levels deeper than the query, and the finite databases of
+Lemma~\ref{lem:finite}.
 
 \section*{References}
 \begin{itemize}[leftmargin=2.4em,itemsep=0.3em]
@@ -2099,6 +2279,8 @@ for Theorem~\ref{thm:boolean} a few levels deeper than the query.
   and errata, 17 December 2026.
 \item[{[1]}] M.~Sch\"afer and O.~de Moor. Type inference for Datalog with complex type
   hierarchies. In \emph{POPL 2010}, pages 145--156. ACM, 2010.
+\item[{[2]}] V.~B\'ar\'any, G.~Gottlob and M.~Otto. Querying the guarded fragment.
+  \emph{Logical Methods in Computer Science} 10(2:3), 2014.
 \end{itemize}
 
 \end{document}

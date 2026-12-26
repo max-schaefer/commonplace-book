@@ -51,7 +51,10 @@ The script checks, for two schemas with binary extensionals and one with a terna
     cycle have no match in a grown database; a search for finite databases without a match
     is counted, not required;
  8. Examples 4 and 5 and the query after Theorem 3, for the first schema, on all admissible
-    sets of atoms, and the game on a disjunction in which the database chooses the disjunct.
+    sets of atoms, and the game on a disjunction in which the database chooses the disjunct;
+ 9. Lemma 7: for every tenth abstract model of 3 to 6 at which the query need not hold, and
+    for a third of the cases of 7 with a grown database, the finite database of the lemma, with
+    histories as deep as the query has atoms, is a database in which the query fails.
 
 Every statement except the count of the search is an assertion; the counts are printed.
 """
@@ -354,6 +357,66 @@ def grown(A, depth, rnd, rule=None, least=None):
         level = below
     return kinds, rels, cache
 
+def finite_db(A, depth, levels, rule=None, named=(), limit=20000):
+    """The finite database of Lemma 7.  A state is what the history of an element of a grown
+    database says about the element and about `depth` makers above it: for each of them the
+    atom and how it was made, as a root (with the name of a visible variable or None) or in
+    column l of a tuple of e that was made from column i.  The grown database has a root for
+    every atom in A and a root for every pair (name, atom) in `named`; `rule` may fix the atom
+    of a new element from the extensional, the two columns, the labels upwards and the state
+    of the maker.  The elements are the pairs of a state and a level modulo `levels`; a tuple
+    has its maker on one level and the elements made in it on the next.  Returns the database
+    and the elements for the names, or None if there would be more than `limit` elements."""
+    S = R.SCHEMA; order = sorted(A)
+    col = lambda e, l: [b for b in order if (S[e][l] >> b) & 1]
+    def labels(info, record):
+        out = []
+        for how in (info,) + tuple(entry[1] for entry in record):
+            if how[0] == 'root': break
+            out += [(how[0], how[1]), (how[0], how[2])]
+        return out
+    roots = [(b, ('root', None), ()) for b in order] + [(b, ('root', v), ()) for v, b in named]
+    number = {}; todo = []; made = []
+    for state in roots:
+        if state not in number: number[state] = len(number); todo.append(state)
+    while todo:
+        state = todo.pop(); b, info, record = state
+        for e in sorted(S):
+            for i, t in enumerate(S[e]):
+                if not (t >> b) & 1 or (info[0] != 'root' and info[:2] == (e, i)): continue
+                up = [(e, i)] + labels(info, record); tup = [None] * len(S[e]); tup[i] = state
+                for l in range(len(S[e])):
+                    if l == i: continue
+                    atom = rule(e, i, l, up, state) if rule else None
+                    child = (col(e, l)[0] if atom is None else atom, (e, l, i), (((b, info),) + record)[:depth])
+                    if child not in number: number[child] = len(number); todo.append(child)
+                    tup[l] = child
+                made.append((e, i, tuple(tup)))
+        if len(number) * levels > limit: return None, None
+    kinds = [state[0] for state in sorted(number, key=number.get) for _ in range(levels)]
+    rels = {e: set() for e in S}
+    for e, i, tup in made:
+        for n in range(levels):
+            rels[e].add(tuple(number[st] * levels + (n if c == i else (n + 1) % levels) for c, st in enumerate(tup)))
+    return (kinds, rels, {}), {v: number[(b, ('root', v), ())] * levels for v, b in named}
+
+def path_rule(path, name):
+    """The rule that lets the root with the given name follow a refutation path of
+    layers_rungs_0_to_2.py: the element for step k gives the next atom of the path to the
+    column of the step, in the tuple that it makes for the step."""
+    def position(state):
+        b, info, record = state
+        if info[0] == 'root': return 0 if info[1] == name else None
+        if not record: return None
+        k = position((record[0][0], record[0][1], record[1:]))
+        if k is None or k >= len(path) - 1: return None
+        e, j, l = path[k][1:]
+        return k + 1 if info == (e, l, j) else None
+    def rule(e, i, l, up, state):
+        k = position(state)
+        if k is not None and k < len(path) - 1 and path[k][1:] == (e, i, l): return path[k + 1][0]
+    return rule
+
 # ---------- queries without a visible variable ----------
 
 def incidence(q):
@@ -589,7 +652,7 @@ def check_fold_in_thin(rnd, props, n, most):
 
 def new_counts():
     return dict(queries=0, folded=0, models=0, empty=0, empty_models=0, forest=0, forest_models=0, outside=0, sound=0,
-                cyclic=0, cyclic_models=0, gain=0, refuted=0, skipped=0, reasons={})
+                cyclic=0, cyclic_models=0, gain=0, refuted=0, skipped=0, finite=0, large=0, reasons={})
 
 def theorem_case(q, rnd, per_query, counts):
     """One query with a visible variable in every component: Theorem 4, Corollary 2 and
@@ -640,6 +703,12 @@ def theorem_case(q, rnd, per_query, counts):
             assert not matches(q, db, s)
             if qf is not None: assert not matches(qf, db, s)
             counts['refuted'] += 1
+            if counts['refuted'] % 10 == 0:                         # Lemma 7: a finite database
+                named = [(v, alpha[v]) for v in order]
+                db, at = finite_db(A, len(atoms) + 1, len(variables(q)) + 1, path_rule(path, order[0]) if path else None, named)
+                if db is None: counts['large'] += 1; continue
+                assert satisfies_schema(db, S) and set(db[0]) == set(A) and len(set(at.values())) == len(V)
+                assert not matches(q, db, at); counts['finite'] += 1
 
 def check_theorem(rnd, props, n, per_query, most):
     plain, copied, split, same = new_counts(), new_counts(), new_counts(), new_counts()
@@ -667,7 +736,7 @@ def check_theorem(rnd, props, n, per_query, most):
 def check_boolean(rnd, props, n, per_query, most):
     S = R.SCHEMA; sets = R.all_sets()
     counts = dict(queries=0, separated=0, changed=0, empty=0, empty_sets=0, trees=0, sets=0, must=0, held=0, roots=0,
-                  unfit=0, grown=0, deep=0, skipped=0, searched=0, found=0, chains=0, kinds={})
+                  unfit=0, grown=0, deep=0, skipped=0, searched=0, found=0, chains=0, finite=0, large=0, kinds={})
     for number in range(n):
         chain = number % 5 == 4
         if number % 5 == 0: q = boolean_query(rnd, props, True)
@@ -687,6 +756,9 @@ def check_boolean(rnd, props, n, per_query, most):
                 db = grown(A, len(q[0]) + 1, rnd, least=2)
                 if db is None: counts['skipped'] += 1; continue
                 assert not matches(q, db, {}); counts['empty_sets'] += 1
+                db, _ = finite_db(A, len(q[0]) + 1, len(variables(q)) + 1)             # Lemma 7
+                if db is None: counts['large'] += 1; continue
+                assert satisfies_schema(db, S) and set(db[0]) == set(A) and not matches(q, db, {}); counts['finite'] += 1
             continue
         counts['trees'] += 1; counts['changed'] += not same_query(qf, q)
         hy = hyper(qf); vs = variables(qf)
@@ -720,6 +792,12 @@ def check_boolean(rnd, props, n, per_query, most):
                 assert set(db[0]) == set(A) and not matches(qf, db, {}) and not matches(q, db, {})
                 counts['grown'] += 1; counts['deep'] += db[2]['levels'] == len(qf[0]) + 3
                 counts['kinds'][kind] = counts['kinds'].get(kind, 0) + 1
+                if counts['grown'] % 3: continue
+                db, _ = finite_db(A, len(q[0]) + 1, len(variables(q)) + 1,              # Lemma 7
+                                  lambda e, i, l, up, state, rule=rule: rule(e, i, l, up))
+                if db is None: counts['large'] += 1; continue
+                assert satisfies_schema(db, S) and set(db[0]) == set(A)
+                assert not matches(qf, db, {}) and not matches(q, db, {}); counts['finite'] += 1
             if counts['sets'] % 4 == 0:                                        # a finite database, by search
                 counts['searched'] += 1
                 counts['found'] += R.search(R.reroot(hy, vs[0]), A, rnd, 300) is not None
@@ -841,6 +919,10 @@ def main():
               f"the query has atoms, the others one or two); a search found a finite database without a match for "
               f"{r['found']} of {r['searched']} sets")
         print(f"     databases not built because they would be too large: {skipped + r['skipped']}")
+        done = plain['finite'] + copied['finite'] + split['finite'] + same['finite']
+        large = plain['large'] + copied['large'] + split['large'] + same['large']
+        print(f"  9. Lemma 7: finite databases in which the query fails, for {done} of the abstract models of 3 to 6 at their "
+              f"named elements and for {r['finite']} of the cases of 7; {large} and {r['large']} more would have over 20,000 elements")
         if idx == 0: check_examples(rnd, nm)
     print("all assertions passed")
 
