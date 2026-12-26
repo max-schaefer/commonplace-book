@@ -46,6 +46,12 @@
 \theoremstyle{tightdef}
 \newtheorem{definition}{Definition}
 \newtheorem{example}{Example}
+\theoremstyle{tight}
+\newtheorem{dthm}{Theorem}
+\newtheorem{dprop}[dthm]{Proposition}
+\theoremstyle{tightdef}
+\newtheorem{ddef}[dthm]{Definition}
+\renewcommand{\thedthm}{D\arabic{dthm}}
 
 % ---------- notation ----------
 \newcommand{\Sc}{\mathcal{S}}
@@ -121,7 +127,7 @@ review~\Rv{} and the addenda in this order, and add some
 0 & type literals, $\land$, $\exists$, atoms with one column in use & one type for a program & exact & exact\\
 1 & atoms with several columns in use, selections & two types, the index $V$, $\forall$ over a witness & best & best (Prop.~\ref{prop:atom})\\
 2 & joins: conjunctive queries & splitting, witness terms & best (Prop.~\ref{prop:upper}) & best on forward tree queries (Thm.~\ref{thm:best}), on every query after folding (Thm.~\ref{thm:cq})\\
-3 & $\lor$ & sets of alternatives (typings) & best (Prop.~\ref{prop:upper3}) & best if the disjuncts enter differently (Prop.~\ref{prop:disjtree}); else the database chooses the disjunct\\
+3 & $\lor$ & sets of alternatives (typings) & best (Prop.~\ref{prop:upper3}) & best after joining the disjuncts (Thm.~\ref{thm:frame}, Prop.~\ref{prop:joined}); coNP-hard (Prop.~\ref{prop:cost})\\
 4 & $\doteq$ & equalities in abstract models and types, a renaming in the index & best (Prop.~\ref{prop:upper4}) & as on rung 2 (Cor.~\ref{cor:forest4}, Prop.~\ref{prop:eqfold}); lost by a tuple that two visible variables share\\
 5 & definitions, recursion & upper and lower relations, fixpoints & best (Prop.~\ref{prop:upper5}) & a best type exists and is not computable (Thm.~\ref{thm:undec})\\
 6 & $\lnot$ & negation exchanges the two types & not computable & not computable; both best for negated forward tree queries (Cor.~\ref{cor:negtree})\\
@@ -220,7 +226,13 @@ What rungs 3 to~7 add to the addenda:
   no two disjuncts enter the same extensional through the same column at the root
   (Proposition~\ref{prop:disjtree}). Otherwise the database can choose the disjunct
   (Example~\ref{ex:disj}), and no rule that works on best lower types of the disjuncts
-  returns best lower types (Proposition~\ref{prop:noncomp}).
+  returns best lower types (Proposition~\ref{prop:noncomp}). The best lower type of a
+  disjunction of forests of forward tree queries is its \emph{frame type}: all disjuncts are
+  laid over one tree of witnesses, and under every choice of atoms for the witnesses one of
+  them must be true (Theorem~\ref{thm:frame}). The calculus returns it if the disjuncts are
+  first joined over common witnesses (Proposition~\ref{prop:joined}). Merging two disjuncts
+  at a time is not enough, and deciding where such a disjunction must hold is coNP-complete,
+  where it is polynomial for conjunctive queries (Proposition~\ref{prop:cost}).
 \item \textbf{Equality.} With equalities in the abstract models a type cannot say that two
   variables differ, and a set of abstract models has a best type only if it is closed under
   adding equalities (Lemma~\ref{lem:eqtypes}). Without negation the sets in question are
@@ -245,9 +257,9 @@ one extensional share a variable in the same column. It is (Theorem~\ref{thm:boo
 version also left out the conjunctive queries that are not trees; Theorem~\ref{thm:cq} covers
 them. The databases in the proofs of these theorems are infinite, and
 Lemma~\ref{lem:finite} winds them up into finite ones, so nothing depends on infinite
-databases. One thing is not done: for disjunctions beyond Proposition~\ref{prop:disjtree}
-there is no closed form here, although the thin databases are the worst databases on rung~3
-as well.
+databases. That version had no closed form for disjunctions beyond
+Proposition~\ref{prop:disjtree} either; Section~\ref{sec:frame} gives one. One case is not
+done: a disjunction in which a disjunct has a component without a visible variable.
 
 % =====================================================================
 \section{Setting}\label{sec:setting}
@@ -1504,17 +1516,206 @@ outside $c$ and only $e$-successors inside $c$, so $\varphi' \lor \psi$ fails at
 This is \C, Proposition~5, with programs in the place of a type.
 
 
+\subsection{The frame of a disjunction}\label{sec:frame}
+
 In Example~\ref{ex:disj} both disjuncts enter $e$ through its first column at the root. Then
 the two steps can be merged: $\exists\bar y.(e(\bar z) \land \psi_1) \lor
 \exists\bar y.(e(\bar z) \land \psi_2)$ is equivalent to
 $\exists\bar y.(e(\bar z) \land (\psi_1 \lor \psi_2))$, and the calculus types the disjunction
-under the common witness. If $\psi_1$ and $\psi_2$ are literals, the result is a forward tree
-query again, and its type is best. I have not examined how far merging goes in general.
-Lemma~\ref{lem:grown}(c) holds on this rung, so the grown databases are the worst databases
-here as well. In a thin database $x$ has one successor, which is in $c$ or not, and that is
-Example~\ref{ex:disj}. But I have no closed form for the best lower type of a disjunction
-beyond Proposition~\ref{prop:disjtree}. It is computable, by a decision procedure for guarded
-formulas (\C, Proposition~6).
+under the common witness. Merging the disjuncts two at a time does not reach every case. Let
+$e$ and $f$ have the column types $(a,b)$ and $(c,a)$, and let $\varphi$ be
+\[
+  \bigl(\exists y.(e(x,y) \land c(y)) \land \exists z.(f(z,x) \land b(z))\bigr) \ \lor\
+  \exists y.(e(x,y) \land \lnot c(y)) \ \lor\ \exists z.(f(z,x) \land \lnot b(z)) .
+\]
+An $a$ has successors and predecessors. If a successor is no $c$ the second disjunct holds, if
+a predecessor is no $b$ the third, and otherwise the first. So $\varphi$ is equivalent to
+$a(x)$. The first disjunct can be merged with the second on $e$ or with the third on $f$,
+and after either step the disjunct that is left shares no atom with the result. With the
+first schema of Section~\ref{sec:checks}, $a(x)$ holds in 482 abstract models of databases;
+the lower type of the calculus fails in 402 of them for $\varphi$ as written and in 336 after
+either merging. In a thin database all three disjuncts speak about the one tuple of $e$ and
+the one tuple of $f$ through $x$. The remedy is to give all disjuncts the same witnesses at
+once. The statements of this subsection are numbered D1 to D4, so that the numbers of the
+other statements stay those that the scripts of Section~\ref{sec:checks} print.
+
+\begin{ddef}[the frame]\label{def:frame}
+Let $\varphi = \delta_1 \lor \dots \lor \delta_n$, where every $\delta_k$ is a conjunction of
+forward tree queries without common variables, with roots in $V$ and at most one for every
+root. The \emph{frame} of $\varphi$ is a forest with the roots $V$, onto which the nodes of
+every $\delta_k$ are mapped: a root is mapped to itself, and if a node is mapped to $w$, the
+node that hangs in column $l$ of one of its steps, which enters $e$ through column $j$, is
+mapped to the child $w{\cdot}(e,j,l)$ of $w$. The frame has no other nodes. So steps of
+different disjuncts, or of one disjunct, that enter the same extensional through the same
+column at nodes with the same image lead to the same nodes. A non-root node
+$w = w'{\cdot}(e,j,l)$ has the variable $y_w$, the column type $u_w = u^e_l$ and the
+\emph{entry type} $p_w = u^e_j$, which is asked of its parent; $y_v$ is $v$ for a root. Let
+$\delta_k^F$ be the conjunction of the literals $t(y_w)$ for the literals of $\delta_k$ on
+nodes that are mapped to $w$, and of the literals $u^e_j(y_w)$ for the steps of $\delta_k$ at
+such nodes. This is $\ceil{\delta_k}$ without quantifiers and with the variables of the
+frame. The \emph{frame type} of $\varphi$ is
+\[
+  \Lambda_\varphi \;=\; \forall\bar y.\,\Bigl(\,\bigand_{w = w'{\cdot}(e,j,l)}
+     \bigl(p_w(y_{w'}) \to u_w(y_w)\bigr) \ \to\ \bigor_{k}\, \delta_k^F\Bigr),
+\]
+where $\bar y$ are the variables of the nodes other than the roots. It is a simple type over
+$V$, and its size is linear in that of $\varphi$.
+\end{ddef}
+
+A choice of an atom in $A$ for every $y_w$, with the atoms of $\alpha$ for the roots, is a
+\emph{labelling}, and it is \emph{admissible} if it satisfies the premise of $\Lambda_\varphi$:
+a node has an atom of its column type whenever its parent has an atom of the entry type. The
+frame type says that under every admissible labelling some disjunct is true, with its atoms
+read as their column types.
+
+\begin{dthm}[the frame type is best]\label{thm:frame}
+Let $\varphi$ be as in Definition~\ref{def:frame}. Then $\Lambda_\varphi$ is a best lower type
+of $\varphi$ over $V$, and for every abstract model in $\Cs_V$ outside it there is a finite
+database in which $\varphi$ fails under an assignment with that abstract model.
+\end{dthm}
+\begin{proof}
+\emph{It is a lower type.} Let $\Ic,\sigma$ have the abstract model $(\alpha,A)$, and let
+$\Lambda_\varphi$ hold. We choose elements $d_w$ for some nodes of the frame, from the roots
+downwards. Let $d_v = \sigma(v)$. If $d_{w'}$ is chosen and its atom lies in $u^e_j$, where
+the frame has children $w'{\cdot}(e,j,l)$, then by~(2) there is a tuple $\bar t$ of $e$ with
+$t_j = d_{w'}$; choose one and let $d_{w'\cdot(e,j,l)} = t_l$. Label a node with the atom of
+its element. Label the other nodes from the top downwards, with an atom of the column type if
+the parent has an atom of the entry type, which exists because $A$ satisfies $\Sigma_\Sc$,
+and with any atom of $A$ otherwise. The labelling is admissible, so some $\delta_k^F$ is true
+under it. By induction along $\delta_k$, every node of $\delta_k$ is mapped to a node with an
+element, and these elements satisfy $\delta_k$: at a root this is so; if a node with the
+image $w$ has a step through column $j$ of $e$, then $u^e_j(y_w)$ is a conjunct of
+$\delta_k^F$, so the tuple at $d_w$ was chosen, the atom of the step holds, and the nodes
+that hang in it have elements. The literals of $\delta_k$ hold because they are conjuncts of
+$\delta_k^F$.
+
+\emph{It is best.} Let $(\alpha,A) \in \Cs_V$, and take an admissible labelling under which
+every $\delta_k^F$ is false. Call a node \emph{live} if it is a root, or if its parent is live
+and has an atom of the entry type. A live node has an atom of its column type. The database
+has a spare element for every atom in $A$ and an element $s_w$ with the atom of $w$ for every
+live node $w$. An extensional $e$ consists of the tuples $\bar t$ within its column types
+such that, for every live $w'$ with children $w'{\cdot}(e,j,l)$ and an atom in $u^e_j$,
+$t_j = s_{w'}$ implies $t_l = s_{w'\cdot(e,j,l)}$ for all $l \ne j$. This is a database with
+the inhabited atoms $A$: an element $d$ of $u^e_c$ stands in column $c$ of a tuple of $e$
+whose other components are spares, unless $d = s_{w'}$ and $w'$ has children
+$w'{\cdot}(e,c,l)$. Then it stands in the tuple with these children. That tuple meets the
+conditions, because a child in column $l$ has no children $\cdot(e,l,l')$ of its own: a
+disjunct with a step there would not be forward. The assignment $v \mapsto s_v$ has the
+abstract model $(\alpha,A)$. Suppose it extends to an assignment that satisfies $\delta_k$.
+By induction along $\delta_k$, a node with the image $w$ has the value $s_w$ and $w$ is live:
+if such a node has a step through column $j$ of $e$, the tuple of the step has $s_w$ in
+column $j$, so the atom of $w$ lies in $u^e_j$, the children are live, and by the condition
+the other components are their elements. Hence the literals of $\delta_k$ and the entry types
+of its steps are true of the labels, that is, $\delta_k^F$ is true under the labelling, a
+contradiction.
+\end{proof}
+
+For a single disjunct, $\Lambda_\varphi$ is the closed form of Lemma~\ref{lem:flat} on $\Cs$.
+Proposition~\ref{prop:disjtree} is the case in which no two disjuncts share a node of the
+frame below the root. In Example~\ref{ex:disj} the frame has one node $y$ below $x$, and
+$\Lambda_\varphi$ is $\forall y.\bigl((a(x) \to b(y)) \to (a(x) \land c(y)) \lor (a(x) \land \lnot c(y))\bigr)$,
+which is $a(x)$ on $\Cs$. Proposition~\ref{prop:noncomp} is no obstacle, because the frame is
+built from the disjuncts and not from their types.
+
+The calculus finds the frame type if the program is brought into a form in which the
+disjuncts share their witnesses. For a set $S$ of triples $(v,e,j)$, each a root with a step
+of the frame, let $E_S$ be the conjunction of the atoms $e(\bar z)$ for $(v,e,j) \in S$ with
+$z_j = v$ and $z_l = y_{v\cdot(e,j,l)}$, and $\bar y_S$ these variables. Let $P_k$ be the set
+of such triples for the steps of $\delta_k$ at its roots. For $P_k \subseteq S$ let
+$\delta_k/S$ be $\delta_k$ without the atoms and quantifiers of the steps at its roots and
+with the variables $\bar y_S$ for the nodes that hang there. It is a conjunction of forward
+tree queries with roots in $V \cup \bar y_S$, in which a root from $V$ has literals only. The
+\emph{joined form} is defined by recursion on the depth of the frame. If no disjunct has a
+step, $J_V(\varphi) = \varphi$. Otherwise
+\[
+  J_V(\varphi) \;=\; \bigor_{S}\ \exists\bar y_S.\,\Bigl(E_S \ \land\
+     J_{V \cup \bar y_S}\bigl(\,\bigor_{k:\,P_k \subseteq S} \delta_k/S\,\bigr)\Bigr),
+\]
+where $S$ ranges over the unions of the sets $P_k$ of one or more disjuncts. For
+Example~\ref{ex:disj} this is the merged program. For the program $\varphi$ above there are
+three sets $S$, and the disjunct for the largest one is
+$\exists y\,z.\bigl(e(x,y) \land f(z,x) \land ((c(y) \land b(z)) \lor \lnot c(y) \lor \lnot b(z))\bigr)$.
+
+\begin{dprop}[the joined form]\label{prop:joined}
+Let $\varphi$ be as in Definition~\ref{def:frame}.
+\begin{enumerate}[label=(\alph*)]
+\item $J_V(\varphi)$ implies $\varphi$. It is equivalent to $\varphi$ if no node of a
+  disjunct has two steps that enter the same extensional through the same column.
+\item $\Lo_V(J_V(\varphi)) \eqC \Lambda_\varphi$. So the calculus returns a best lower type of
+  $\varphi$ on the joined form.
+\end{enumerate}
+\end{dprop}
+\begin{proof}
+(a) By induction. Values for $\bar y_S$ that satisfy $E_S$ and, by the induction hypothesis,
+some $\delta_k/S$ satisfy $\delta_k$, with the tuples of $E_S$ for its steps at the roots.
+Conversely let $\delta_k$ hold and let no node have two such steps. Then the tuples of its
+steps at the roots give values for $\bar y_{P_k}$ that satisfy $E_{P_k}$ and $\delta_k/P_k$,
+and the induction hypothesis applies to the disjunction of which $\delta_k/P_k$ is a part.
+
+(b) By (a) and Theorem~\ref{thm:sound}, $\Lo_V(J_V(\varphi))$ is a lower type of $\varphi$,
+so by Theorem~\ref{thm:frame} it implies $\Lambda_\varphi$ on $\Cs_V$. For the converse we
+use induction on the depth of the frame. Without steps, both are $\varphi$. Otherwise let
+$(\alpha,A) \in \Cs_V$ satisfy $\Lambda_\varphi$, let $P$ be the set of the triples $(v,e,j)$
+with $\alpha(v) \in u^e_j$, and $S$ the union of the $P_k \subseteq P$. There is such a $P_k$:
+admissible labellings exist, and under each of them a disjunct with $P_k \not\subseteq P$ is
+false. In the disjunct of $J_V(\varphi)$ for $S$, every atom of $E_S$ has a visible root in one
+column and hidden variables in the others. So (C4) has, for these atoms one after the other,
+the witness terms
+$u^e_j(v) \land \forall\bar y.(\bigand_l u^e_l(y_l) \to \dots)$, and the innermost type is
+$\Lo_{V \cup \bar y_S}$ of the joined form of $\varphi/S = \bigor_{k:\,P_k \subseteq S} \delta_k/S$.
+The literals $u^e_j(v)$ hold because $S \subseteq P$. Let $\alpha'$ extend $\alpha$ by atoms
+of the column types for $\bar y_S$. The frame of $\varphi/S$ is a part of the frame of
+$\varphi$, with the nodes $\bar y_S$ as further roots. An admissible labelling of it that
+starts from $\alpha'$ extends to an admissible labelling of the frame of $\varphi$. Under
+that, some $\delta_k^F$ is true; then $P_k \subseteq P$, hence $P_k \subseteq S$, and
+$(\delta_k/S)^F$ is true. So $(\alpha',A)$ satisfies $\Lambda_{\varphi/S}$ and, by the
+induction hypothesis, the innermost type.
+\end{proof}
+
+The joined form can be exponentially larger than $\varphi$, and the frame type, which is
+small, is not cheap to evaluate:
+
+\begin{dprop}[cost]\label{prop:cost}
+For $\varphi$ as in Definition~\ref{def:frame} and $m \in \Cs_V$, it is coNP-complete to
+decide whether $m \in \must_V(\varphi)$. It is hard already for disjunctions of forward tree
+queries without branching, with the schema $e$ of column types $(a,a)$, one further type
+symbol $c$ and one visible variable.
+\end{dprop}
+\begin{proof}
+By Theorem~\ref{thm:frame}, $m \notin \must_V(\varphi)$ iff some admissible labelling makes
+every $\delta_k^F$ false, and a labelling is as large as the frame. For the hardness let
+$\beta$ be a formula in disjunctive normal form over $p_1,\dots,p_n$. For every term of
+$\beta$ take the query $\exists y_1 \dots y_n.(e(x,y_1) \land e(y_1,y_2) \land \dots \land
+e(y_{n-1},y_n) \land \lambda)$, in which $\lambda$ has the literal $c(y_i)$ if $p_i$ is in
+the term and $\lnot c(y_i)$ if $\lnot p_i$ is. It is a forward tree query, and all these queries are
+mapped to one frame, a chain $y_1,\dots,y_n$ below $x$. Let $A$ consist of the two atoms of
+$a$, inside and outside $c$, and let $\alpha(x)$ be one of them. The admissible labellings are
+the assignments of truth values to $p_1,\dots,p_n$, and a term is true under an assignment iff
+its query is true under the labelling. So $(\alpha,A) \in \must_{\{x\}}(\varphi)$ iff $\beta$
+is a tautology.
+\end{proof}
+
+For conjunctive queries the same question is decided in polynomial time
+(Theorem~\ref{thm:cq}). The joined disjunct for a set $S$ is an implicant of the disjunction
+that the disjuncts do not contain, as a consensus is in the containment check of the paper
+and of~\A, and as there, the saturation is exponential. The difference is the level: a
+consensus resolves on the atom of an element, which a type can name, and joining resolves on
+the tuple that the database gives an element, which only the program can name.
+
+\paragraph{Other programs of rung 3.} A program of this rung is equivalent to a disjunction
+of conjunctive queries. Fold each of them, and drop those whose folding is degenerate or has
+a component with a cycle or with two visible variables. \emph{If every component of the
+foldings that are left has a visible variable, the frame type of their disjunction is a best
+lower type of the program.} The components are then tree queries that are forward from their
+visible variable (Section~\ref{sec:thin}). By Lemma~\ref{lem:grown}(c), which holds on this
+rung, $\must_V$ of the program and of the new disjunction are decided by the grown databases
+with the visible variables at different roots; there a conjunctive query is equivalent to its
+folding (Lemma~\ref{lem:fold}), and the dropped ones are false, as in the proof of
+Theorem~\ref{thm:cq}(a). So the two have the same $\must_V$, and Theorem~\ref{thm:frame}
+applies. What is left open is a disjunct with a component without a visible variable: the
+rule of Theorem~\ref{thm:boolean} chooses the tuples of a grown database for one query, and I
+have not combined it with the frame. The best lower type is computable in every case, by a
+decision procedure for guarded formulas (\C, Proposition~6).
 
 % =====================================================================
 \section{Rung 4: equality}\label{sec:r4}
@@ -2313,6 +2514,39 @@ For rungs 3 to~7:
 The soundness theorems of rungs 4 to~6 are Theorem~1 of~\C, which is checked there on 4,000
 random programs. Proposition~\ref{prop:exact}, Theorem~\ref{thm:undec} and the types that
 Examples~\ref{ex:rec} and~\ref{ex:neggain} take from~\C{} have their checks there as well.
+
+For Section~\ref{sec:frame}, with the first schema:
+\begin{itemize}
+\item \emph{Theorem~\ref{thm:frame}.} For 400 random disjunctions of two to four forward tree
+  queries with one root and 200 disjunctions of forests with two roots, in 179 and 88 of
+  which two disjuncts share a node of the frame below the roots, and 4,756 and 8,033 abstract
+  models: where the frame type held at the atoms of elements of random databases, the
+  disjunction held there, at 7,095 and 18,610 assignments tried; and each of the 2,405 and
+  4,989 abstract models outside the frame type was refuted by the database of the proof.
+  The frame type as a formula had the value computed from the labellings in the 1,283 and
+  1,534 abstract models with small frames in which both were evaluated.
+\item \emph{Proposition~\ref{prop:joined}.} For the same disjunctions the lower type of the
+  calculus for the joined form was the frame type in every abstract model. The lower type
+  for the disjunction as written implied it and failed in 34 and 120 abstract models in
+  which it held. The joined form implied the disjunction in the random databases and was
+  equivalent to it for the 355 and 181 disjunctions in which no node has two steps through
+  one column of one extensional.
+\item \emph{The examples.} For Example~\ref{ex:disj} the frame type and the lower type of the
+  joined form are $a(x)$ in all 940 abstract models. The numbers for the program with three
+  disjuncts are outputs of the script; it was equivalent to $a(x)$ in 300 random databases,
+  and the lower type of its joined form is $a(x)$.
+\item \emph{Other programs.} For 300 disjunctions of two conjunctive queries with a visible
+  variable in every component, of which 75 disjuncts were changed by folding and 225 were
+  dropped, and 2,865 abstract models: the frame type of the foldings held in 674, in 25 of
+  them without the closed form of a disjunct holding; in each of the 2,191 others the
+  disjunction failed at the root of a thin database that follows a falsifying labelling;
+  and at the 1,022 elements of random databases at which the frame type held, so did the
+  disjunction.
+\item \emph{Proposition~\ref{prop:cost}.} For 400 random formulas in disjunctive normal form
+  over up to four variables, 238 of them tautologies, the frame type of the disjunction of
+  chain queries held exactly for the tautologies, and for the 190 smaller ones so did the
+  lower type of the joined form.
+\end{itemize}
 
 The steps of the remaining proofs are carried out on random instances:
 \begin{itemize}

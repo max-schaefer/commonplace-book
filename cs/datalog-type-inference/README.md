@@ -78,6 +78,12 @@ system.
   the disjunction over all roots is best, which an earlier version left open.
   The databases that refute a query are infinite at first and are wound up
   into finite ones, so the results hold for finite databases as well.
+  For a disjunction of such tree queries the best lower type is its frame
+  type: the disjuncts are laid over one tree of witnesses, and under every
+  choice of atoms for the witnesses one of them must be true. The calculus
+  returns it once the disjuncts are joined over common witnesses; merging
+  them two at a time is not enough, and deciding where a disjunction must
+  hold is coNP-complete.
 - `popl10-review.tex`, `popl10-addendum.tex`, `popl10-addendum-2.tex`,
   `popl10-addendum-3.tex` and `popl10-layers.tex`: the LaTeX sources. To
   rebuild a PDF, run `pdflatex` twice on its source. All five use standard
